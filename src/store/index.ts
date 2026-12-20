@@ -1,0 +1,695 @@
+import { defineStore } from 'pinia'
+import type {
+  EventItem,
+  ExportBundle,
+  LibraryTab,
+  LocationItem,
+  MapImage,
+  Novel,
+  NovelContent,
+  PersonItem,
+  ResolvedTimePoint,
+  Selection,
+  TimePoint,
+  ToastItem,
+  ViewMode,
+} from '../types'
+import { uid, uniqueName, nextPersonColor } from '../lib/utils'
+import { resolveTimePoints, sortTimePoints } from '../lib/time'
+import {
+  EVENT_MIN_W,
+  LOC_MIN_H,
+  LOC_MIN_W,
+  defaultEventHeight,
+  ensureEventFits,
+  ensureLocationFits,
+} from '../lib/geometry'
+import { createNovel, normalizeNovel } from './normalize'
+
+const STORAGE_KEY = 'watervein:v1'
+const VALID_VIEWS: ViewMode[] = ['timeline', 'event', 'map', 'character']
+const VALID_TABS: LibraryTab[] = ['person', 'event', 'location']
+
+interface Txn {
+  novelId: string
+  before: string
+}
+
+interface HistoryBucket {
+  undo: string[]
+  redo: string[]
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+let toastSeq = 0
+
+export const useNovelStore = defineStore('novel', {
+  state: () => ({
+    novels: [] as Novel[],
+    currentNovelId: null as string | null,
+
+    view: 'event' as ViewMode,
+    libraryTab: 'person' as LibraryTab,
+    selection: null as Selection | null,
+    sidebarWidth: 268,
+    inspectorCollapsed: false,
+    focusNameNonce: 0,
+
+    toasts: [] as ToastItem[],
+    storageError: '',
+
+    history: {} as Record<string, HistoryBucket>,
+    activeTxn: null as Txn | null,
+    booted: false,
+  }),
+
+  getters: {
+    currentNovel(state): Novel | undefined {
+      return state.novels.find((n) => n.id === state.currentNovelId)
+    },
+    content(): NovelContent | null {
+      return this.currentNovel?.content ?? null
+    },
+    resolvedTimePoints(): ResolvedTimePoint[] {
+      const c = this.content
+      return c ? resolveTimePoints(c.timePoints) : []
+    },
+    canUndo(state): boolean {
+      if (!state.currentNovelId) return false
+      const bucket = state.history[state.currentNovelId]
+      return Boolean(bucket && bucket.undo.length > 0)
+    },
+    canRedo(state): boolean {
+      if (!state.currentNovelId) return false
+      const bucket = state.history[state.currentNovelId]
+      return Boolean(bucket && bucket.redo.length > 0)
+    },
+  },
+
+  actions: {
+    /* ---------------- 启动 / 本地存储 ---------------- */
+
+    boot(): void {
+      if (this.booted) return
+      let loaded = false
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY)
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (parsed && Array.isArray(parsed.novels)) {
+            const novels: Novel[] = parsed.novels.map((n: unknown) => normalizeNovel(n))
+            if (novels.length) {
+              this.novels = novels
+              const cid = String(parsed.currentNovelId ?? '')
+              this.currentNovelId = novels.some((n) => n.id === cid) ? cid : novels[0].id
+              if (VALID_VIEWS.includes(parsed.view)) this.view = parsed.view
+              if (VALID_TABS.includes(parsed.libraryTab)) this.libraryTab = parsed.libraryTab
+              if (typeof parsed.sidebarWidth === 'number') {
+                this.sidebarWidth = Math.min(420, Math.max(200, parsed.sidebarWidth))
+              }
+              this.inspectorCollapsed = Boolean(parsed.inspectorCollapsed)
+              loaded = true
+            }
+          }
+        }
+      } catch {
+        loaded = false
+      }
+      if (!loaded) {
+        const novel = createNovel('未命名小说')
+        this.novels = [novel]
+        this.currentNovelId = novel.id
+      }
+      this.booted = true
+    },
+
+    schedulePersist(): void {
+      if (!this.booted) return
+      if (saveTimer) clearTimeout(saveTimer)
+      saveTimer = setTimeout(() => {
+        saveTimer = null
+        this.persistNow()
+      }, 350)
+    },
+
+    persistNow(): boolean {
+      try {
+        const payload = {
+          version: 1,
+          novels: this.novels,
+          currentNovelId: this.currentNovelId,
+          view: this.view,
+          libraryTab: this.libraryTab,
+          sidebarWidth: this.sidebarWidth,
+          inspectorCollapsed: this.inspectorCollapsed,
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+        if (this.storageError) this.storageError = ''
+        return true
+      } catch {
+        if (!this.storageError) {
+          this.storageError = '本地存储写入失败：可能是容量已满，请尽快导出 JSON 备份。'
+          this.toast('保存失败：本地存储空间不足，请导出 JSON 备份', 4000)
+        }
+        return false
+      }
+    },
+
+    toast(text: string, duration = 2600): void {
+      const id = ++toastSeq
+      this.toasts.push({ id, text })
+      setTimeout(() => {
+        this.toasts = this.toasts.filter((t) => t.id !== id)
+      }, duration)
+    },
+
+    /* ---------------- 事务 / 撤销 / 重做 ---------------- */
+
+    beginTxn(): void {
+      if (!this.currentNovel || this.activeTxn) return
+      this.activeTxn = {
+        novelId: this.currentNovel.id,
+        before: JSON.stringify(this.currentNovel.content),
+      }
+    },
+
+    commitTxn(): void {
+      const txn = this.activeTxn
+      if (!txn) return
+      this.activeTxn = null
+      const novel = this.novels.find((n) => n.id === txn.novelId)
+      if (!novel) return
+      const after = JSON.stringify(novel.content)
+      if (after === txn.before) return
+      let bucket = this.history[novel.id]
+      if (!bucket) {
+        bucket = { undo: [], redo: [] }
+        this.history[novel.id] = bucket
+      }
+      bucket.undo.push(txn.before)
+      if (bucket.undo.length > 100) bucket.undo.shift()
+      bucket.redo = []
+      novel.updatedAt = Date.now()
+    },
+
+    transact(fn: () => void): void {
+      this.beginTxn()
+      try {
+        fn()
+      } finally {
+        this.commitTxn()
+      }
+    },
+
+    undo(): void {
+      if (this.activeTxn) this.commitTxn()
+      const novel = this.currentNovel
+      if (!novel) return
+      const bucket = this.history[novel.id]
+      if (!bucket || !bucket.undo.length) return
+      bucket.redo.push(JSON.stringify(novel.content))
+      const before = bucket.undo.pop() as string
+      novel.content = JSON.parse(before) as NovelContent
+      novel.updatedAt = Date.now()
+      this.validateSelection()
+    },
+
+    redo(): void {
+      if (this.activeTxn) this.commitTxn()
+      const novel = this.currentNovel
+      if (!novel) return
+      const bucket = this.history[novel.id]
+      if (!bucket || !bucket.redo.length) return
+      bucket.undo.push(JSON.stringify(novel.content))
+      const after = bucket.redo.pop() as string
+      novel.content = JSON.parse(after) as NovelContent
+      novel.updatedAt = Date.now()
+      this.validateSelection()
+    },
+
+    validateSelection(): void {
+      const c = this.content
+      const s = this.selection
+      if (!c || !s) {
+        this.selection = null
+        return
+      }
+      if (s.kind === 'person' && !c.persons.some((p) => p.id === s.id)) this.selection = null
+      else if (s.kind === 'event' && !c.events.some((e) => e.id === s.id)) this.selection = null
+      else if (s.kind === 'location' && !c.locations.some((l) => l.id === s.id)) this.selection = null
+      else if (s.kind === 'timePoint' && !c.timePoints.some((t) => t.id === s.id)) this.selection = null
+      else if (s.kind === 'participant') {
+        const ev = c.events.find((e) => e.id === s.eventId)
+        if (!ev || !ev.participants.some((p) => p.id === s.id)) this.selection = null
+      }
+    },
+
+    /* ---------------- 界面状态 ---------------- */
+
+    setView(view: ViewMode): void {
+      this.view = view
+    },
+
+    setLibraryTab(tab: LibraryTab): void {
+      this.libraryTab = tab
+    },
+
+    setSidebarWidth(width: number): void {
+      this.sidebarWidth = Math.min(420, Math.max(200, width))
+    },
+
+    select(selection: Selection): void {
+      this.selection = selection
+    },
+
+    clearSelection(): void {
+      this.selection = null
+    },
+
+    /* ---------------- 小说管理 ---------------- */
+
+    createNovelWithTitle(rawTitle: string): string {
+      this.commitTxn()
+      const title = uniqueName(rawTitle.trim() || '未命名小说', this.novels.map((n) => n.title))
+      const novel = createNovel(title)
+      this.novels.push(novel)
+      this.currentNovelId = novel.id
+      this.selection = null
+      this.toast(`已创建《${title}》`)
+      return novel.id
+    },
+
+    switchNovel(id: string): void {
+      if (id === this.currentNovelId) return
+      if (!this.novels.some((n) => n.id === id)) return
+      this.commitTxn()
+      this.currentNovelId = id
+      this.selection = null
+    },
+
+    renameCurrentNovel(rawTitle: string): void {
+      const novel = this.currentNovel
+      const title = rawTitle.trim()
+      if (!novel || !title) return
+      novel.title = title
+      novel.updatedAt = Date.now()
+    },
+
+    async deleteCurrentNovel(): Promise<void> {
+      const novel = this.currentNovel
+      if (!novel) return
+      this.commitTxn()
+      const idx = this.novels.findIndex((n) => n.id === novel.id)
+      if (idx < 0) return
+      this.novels.splice(idx, 1)
+      delete this.history[novel.id]
+      if (!this.novels.length) {
+        const fresh = createNovel('未命名小说')
+        this.novels.push(fresh)
+      }
+      const next = this.novels[Math.min(idx, this.novels.length - 1)]
+      this.currentNovelId = next.id
+      this.selection = null
+      this.toast(`已删除《${novel.title}》`)
+    },
+
+    /* ---------------- 创建元素 ---------------- */
+
+    addPerson(opts: { x?: number; y?: number; select?: boolean } = {}): string {
+      const c = this.content
+      if (!c) return ''
+      const hasPos = typeof opts.x === 'number' && typeof opts.y === 'number'
+      const person: PersonItem = {
+        id: uid('per'),
+        name: uniqueName('新人物', c.persons.map((p) => p.name)),
+        role: c.roles.includes('配角') ? '配角' : c.roles[0] ?? '',
+        identity: '',
+        faction: '',
+        description: '',
+        color: nextPersonColor(c.persons.map((p) => p.color)),
+        eventLine: hasPos ? { x: opts.x as number, y: opts.y as number } : null,
+        chartY: null,
+      }
+      this.transact(() => {
+        c.persons.push(person)
+        if (opts.select !== false) {
+          this.selection = { kind: 'person', id: person.id }
+          this.libraryTab = 'person'
+          this.focusNameNonce += 1
+        }
+      })
+      return person.id
+    },
+
+    addEvent(
+      opts: {
+        x?: number
+        y?: number
+        timePointId?: string | null
+        locationId?: string | null
+        select?: boolean
+      } = {},
+    ): string {
+      const c = this.content
+      if (!c) return ''
+      const n = c.events.length
+      const x = opts.x ?? 120 + (n % 4) * 240
+      const y = opts.y ?? 110 + Math.floor(n / 4) * 190
+      const locationId = opts.locationId ?? null
+      const ev: EventItem = {
+        id: uid('ev'),
+        name: uniqueName('新事件', c.events.map((e) => e.name)),
+        description: '',
+        timePointId: opts.timePointId ?? null,
+        locationId,
+        participants: [],
+        eventLine: {
+          x,
+          y,
+          width: EVENT_MIN_W,
+          height: defaultEventHeight(0, Boolean(locationId)),
+        },
+      }
+      ensureEventFits(ev)
+      this.transact(() => {
+        c.events.push(ev)
+        if (locationId) {
+          const loc = c.locations.find((l) => l.id === locationId)
+          if (loc) ensureLocationFits(loc, c.events.filter((e) => e.locationId === loc.id).length)
+        }
+        if (opts.select !== false) {
+          this.selection = { kind: 'event', id: ev.id }
+          this.libraryTab = 'event'
+          this.focusNameNonce += 1
+        }
+      })
+      return ev.id
+    },
+
+    addLocation(
+      opts: { x?: number; y?: number; mapX?: number; mapY?: number; select?: boolean } = {},
+    ): string {
+      const c = this.content
+      if (!c) return ''
+      const n = c.locations.length
+      const hasPos = typeof opts.x === 'number' && typeof opts.y === 'number'
+      const loc: LocationItem = {
+        id: uid('loc'),
+        name: uniqueName('新地点', c.locations.map((l) => l.name)),
+        description: '',
+        eventLine: hasPos ? { x: opts.x as number, y: opts.y as number } : null,
+        map: {
+          x: opts.mapX ?? 80 + (n % 3) * 340,
+          y: opts.mapY ?? 90 + Math.floor(n / 3) * 260,
+          width: LOC_MIN_W,
+          height: LOC_MIN_H,
+        },
+      }
+      this.transact(() => {
+        c.locations.push(loc)
+        if (opts.select !== false) {
+          this.selection = { kind: 'location', id: loc.id }
+          this.libraryTab = 'location'
+          this.focusNameNonce += 1
+        }
+      })
+      return loc.id
+    },
+
+    placePerson(personId: string, x: number, y: number): void {
+      const c = this.content
+      const person = c?.persons.find((p) => p.id === personId)
+      if (!c || !person) return
+      this.transact(() => {
+        person.eventLine = { x, y }
+        this.selection = { kind: 'person', id: person.id }
+      })
+    },
+
+    /** 从人物库把人物拖到画布：已有独立块则移到新位置 */
+    placeOrMovePerson(personId: string, x: number, y: number): void {
+      this.placePerson(personId, x, y)
+    },
+
+    addParticipant(eventId: string, personId: string): boolean {
+      const c = this.content
+      const ev = c?.events.find((e) => e.id === eventId)
+      const person = c?.persons.find((p) => p.id === personId)
+      if (!c || !ev || !person) return false
+      if (ev.participants.some((p) => p.personId === personId)) return false
+      const newId = uid('pt')
+      this.transact(() => {
+        ev.participants.push({ id: newId, personId, note: '' })
+        ensureEventFits(ev)
+        this.selection = { kind: 'participant', eventId, id: newId }
+        this.libraryTab = 'person'
+      })
+      return true
+    },
+
+    /** 把画布上独立人物块拖进事件：移除独立块，加入副本 */
+    absorbStandalonePerson(eventId: string, personId: string): boolean {
+      const c = this.content
+      const person = c?.persons.find((p) => p.id === personId)
+      const ev = c?.events.find((e) => e.id === eventId)
+      if (!c || !person || !ev) return false
+      const exists = ev.participants.some((p) => p.personId === personId)
+      if (exists && !person.eventLine) return false
+      this.transact(() => {
+        if (!exists) {
+          const newId = uid('pt')
+          ev.participants.push({ id: newId, personId, note: '' })
+          this.selection = { kind: 'participant', eventId, id: newId }
+        }
+        person.eventLine = null
+        ensureEventFits(ev)
+        this.libraryTab = 'person'
+      })
+      return !exists
+    },
+
+    removeParticipant(eventId: string, participantId: string): void {
+      const c = this.content
+      const ev = c?.events.find((e) => e.id === eventId)
+      if (!c || !ev) return
+      this.transact(() => {
+        ev.participants = ev.participants.filter((p) => p.id !== participantId)
+        if (this.selection?.kind === 'participant' && this.selection.id === participantId) {
+          this.selection = { kind: 'event', id: eventId }
+        }
+      })
+    },
+
+    /* ---------------- 删除 ---------------- */
+
+    deleteSelected(): void {
+      const c = this.content
+      const s = this.selection
+      if (!c || !s) return
+      if (s.kind === 'person') {
+        this.transact(() => {
+          c.persons = c.persons.filter((p) => p.id !== s.id)
+          for (const ev of c.events) {
+            ev.participants = ev.participants.filter((p) => p.personId !== s.id)
+          }
+          this.selection = null
+        })
+      } else if (s.kind === 'event') {
+        this.transact(() => {
+          c.events = c.events.filter((e) => e.id !== s.id)
+          this.selection = null
+        })
+      } else if (s.kind === 'location') {
+        this.transact(() => {
+          c.locations = c.locations.filter((l) => l.id !== s.id)
+          for (const ev of c.events) {
+            if (ev.locationId === s.id) ev.locationId = null
+          }
+          this.selection = null
+        })
+      } else if (s.kind === 'participant') {
+        this.removeParticipant(s.eventId, s.id)
+      } else if (s.kind === 'timePoint') {
+        this.deleteTimePoint(s.id)
+      }
+    },
+
+    deleteEvent(eventId: string): void {
+      const c = this.content
+      if (!c) return
+      this.transact(() => {
+        c.events = c.events.filter((e) => e.id !== eventId)
+        if (this.selection?.kind === 'event' && this.selection.id === eventId) this.selection = null
+        if (this.selection?.kind === 'participant' && this.selection.eventId === eventId) {
+          this.selection = null
+        }
+      })
+    },
+
+    deleteLocation(locationId: string): void {
+      const c = this.content
+      if (!c) return
+      this.transact(() => {
+        c.locations = c.locations.filter((l) => l.id !== locationId)
+        for (const ev of c.events) {
+          if (ev.locationId === locationId) ev.locationId = null
+        }
+        if (this.selection?.kind === 'location' && this.selection.id === locationId) {
+          this.selection = null
+        }
+      })
+    },
+
+    /* ---------------- 事件的同步字段 ---------------- */
+
+    setEventTime(eventId: string, timePointId: string | null): void {
+      const c = this.content
+      const ev = c?.events.find((e) => e.id === eventId)
+      if (!c || !ev) return
+      if (timePointId && !c.timePoints.some((t) => t.id === timePointId)) return
+      if (ev.timePointId === timePointId) return
+      this.transact(() => {
+        ev.timePointId = timePointId
+      })
+    },
+
+    setEventLocation(eventId: string, locationId: string | null): void {
+      const c = this.content
+      const ev = c?.events.find((e) => e.id === eventId)
+      if (!c || !ev) return
+      if (locationId && !c.locations.some((l) => l.id === locationId)) return
+      if (ev.locationId === locationId) return
+      this.transact(() => {
+        ev.locationId = locationId
+        ensureEventFits(ev)
+        if (locationId) {
+          const loc = c.locations.find((l) => l.id === locationId)
+          if (loc) ensureLocationFits(loc, c.events.filter((e) => e.locationId === loc.id).length)
+        }
+      })
+    },
+
+    /* ---------------- 时间点 ---------------- */
+
+    addTimePoint(rawName: string, value: number | null, select = true): string {
+      const c = this.content
+      if (!c) return ''
+      const name = uniqueName(rawName.trim() || '时间点', c.timePoints.map((t) => t.name))
+      const tp: TimePoint = { id: uid('tp'), name, value, gapBefore: null }
+      this.transact(() => {
+        c.timePoints = sortTimePoints([...c.timePoints, tp])
+        if (select) this.selection = { kind: 'timePoint', id: tp.id }
+      })
+      return tp.id
+    },
+
+    setTimePointName(id: string, name: string): void {
+      const tp = this.content?.timePoints.find((t) => t.id === id)
+      if (!tp) return
+      tp.name = name
+    },
+
+    setTimePointValue(id: string, value: number | null): void {
+      const c = this.content
+      const tp = c?.timePoints.find((t) => t.id === id)
+      if (!c || !tp) return
+      if (tp.value === value) return
+      this.transact(() => {
+        tp.value = value
+        tp.gapBefore = null
+        c.timePoints = sortTimePoints(c.timePoints)
+      })
+    },
+
+    resetTimePointGaps(): void {
+      const c = this.content
+      if (!c) return
+      this.transact(() => {
+        for (const tp of c.timePoints) tp.gapBefore = null
+      })
+    },
+
+    /** 拖动时间点时实时写入新的左右间距（调用方负责事务） */
+    applyMarkerGaps(index: number, currentGap: number, nextGap: number | null): void {
+      const c = this.content
+      if (!c) return
+      const ordered = resolveTimePoints(c.timePoints)
+      const cur = ordered[index]
+      if (!cur) return
+      const curTp = c.timePoints.find((t) => t.id === cur.id)
+      if (curTp) curTp.gapBefore = Math.max(20, Math.round(currentGap))
+      if (nextGap !== null) {
+        const nxt = ordered[index + 1]
+        const nxtTp = nxt ? c.timePoints.find((t) => t.id === nxt.id) : undefined
+        if (nxtTp) nxtTp.gapBefore = Math.max(20, Math.round(nextGap))
+      }
+    },
+
+    deleteTimePoint(timePointId: string): void {
+      const c = this.content
+      if (!c) return
+      this.transact(() => {
+        c.timePoints = c.timePoints.filter((t) => t.id !== timePointId)
+        for (const ev of c.events) {
+          if (ev.timePointId === timePointId) ev.timePointId = null
+        }
+        if (this.selection?.kind === 'timePoint' && this.selection.id === timePointId) {
+          this.selection = null
+        }
+      })
+    },
+
+    /* ---------------- 人物线 ---------------- */
+
+    setPersonChartY(personId: string, y: number | null): void {
+      const person = this.content?.persons.find((p) => p.id === personId)
+      if (!person) return
+      person.chartY = y
+    },
+
+    /* ---------------- 地图底图 ---------------- */
+
+    setMapImage(image: MapImage | null): void {
+      const novel = this.currentNovel
+      if (!novel) return
+      novel.mapImage = image
+      novel.updatedAt = Date.now()
+    },
+
+    /* ---------------- 导入 / 导出 ---------------- */
+
+    exportJson(): string {
+      if (this.activeTxn) this.commitTxn()
+      const bundle: ExportBundle = {
+        format: 'watervein',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        novels: this.novels,
+      }
+      return JSON.stringify(bundle, null, 2)
+    },
+
+    importJson(text: string): number {
+      let parsed: any
+      try {
+        parsed = JSON.parse(text)
+      } catch {
+        throw new Error('文件不是有效的 JSON')
+      }
+      if (!parsed || parsed.format !== 'watervein' || !Array.isArray(parsed.novels)) {
+        throw new Error('不是水脉的备份文件')
+      }
+      this.commitTxn()
+      const imported: Novel[] = parsed.novels.map((raw: any) => normalizeNovel(raw, true))
+      if (!imported.length) throw new Error('备份里没有小说数据')
+      for (const n of imported) {
+        n.title = uniqueName(n.title, this.novels.map((x) => x.title))
+        this.novels.push(n)
+      }
+      this.currentNovelId = imported[0].id
+      this.selection = null
+      this.toast(`已导入 ${imported.length} 部小说`)
+      return imported.length
+    },
+  },
+})

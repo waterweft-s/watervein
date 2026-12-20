@@ -1,0 +1,489 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useNovelStore } from '../store'
+import type { EventItem, ResolvedTimePoint } from '../types'
+import { clamp, initialOf } from '../lib/utils'
+import { markerDragGaps } from '../lib/time'
+import { promptTimePoint } from '../lib/dialogs'
+import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
+
+const store = useNovelStore()
+const rootEl = ref<HTMLElement | null>(null)
+
+/** 时间轴起点在屏幕上的横坐标（第一个时间点默认落在这里） */
+const ORIGIN_X = 170
+/** 底部时间轴栏高度 */
+const AXIS_H = 84
+/** 顶部「未定时间」条高度 */
+const UNTIMED_H = 50
+const CARD_H = 58
+const CARD_STEP = CARD_H + 10
+
+const zoom = ref(1)
+const panX = ref(0)
+const panY = ref(0)
+
+const content = computed(() => store.content)
+const resolved = computed(() => store.resolvedTimePoints)
+
+function sx(x: number): number {
+  return ORIGIN_X + x * zoom.value + panX.value
+}
+
+const columns = computed(() => {
+  const map = new Map<string, EventItem[]>()
+  for (const tp of resolved.value) map.set(tp.id, [])
+  for (const ev of content.value?.events ?? []) {
+    if (ev.timePointId && map.has(ev.timePointId)) map.get(ev.timePointId)!.push(ev)
+  }
+  return resolved.value.map((tp) => ({ tp, events: map.get(tp.id) ?? [] }))
+})
+
+const untimed = computed(() => {
+  const ids = new Set(resolved.value.map((t) => t.id))
+  return (content.value?.events ?? []).filter((ev) => !ev.timePointId || !ids.has(ev.timePointId))
+})
+
+const locationName = computed(() => {
+  const map = new Map((content.value?.locations ?? []).map((l) => [l.id, l.name]))
+  return (id: string | null) => (id ? map.get(id) ?? '' : '')
+})
+
+function personColor(personId: string): string {
+  return content.value?.persons.find((p) => p.id === personId)?.color ?? '#3f7f9e'
+}
+function personName(personId: string): string {
+  return content.value?.persons.find((p) => p.id === personId)?.name ?? '未知'
+}
+
+function isEventSelected(id: string): boolean {
+  const s = store.selection
+  return Boolean(s && s.kind === 'event' && s.id === id)
+}
+function isTpSelected(id: string): boolean {
+  const s = store.selection
+  return Boolean(s && s.kind === 'timePoint' && s.id === id)
+}
+
+/* ---------------- 菜单 ---------------- */
+
+const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null)
+
+async function addTimePointFlow(): Promise<void> {
+  const res = await promptTimePoint()
+  if (!res) return
+  store.addTimePoint(res.name, res.value)
+}
+
+function onCanvasContext(e: MouseEvent): void {
+  const target = e.target as HTMLElement
+  if (target.closest('.tl-card, .tl-marker, .tl-untimed')) return
+  e.preventDefault()
+  menu.value = {
+    x: e.clientX,
+    y: e.clientY,
+    items: [{ label: '新增时间点', onClick: () => void addTimePointFlow() }],
+  }
+}
+
+function onMarkerContext(e: MouseEvent, tp: ResolvedTimePoint): void {
+  e.preventDefault()
+  e.stopPropagation()
+  store.select({ kind: 'timePoint', id: tp.id })
+  menu.value = {
+    x: e.clientX,
+    y: e.clientY,
+    items: [
+      { label: '编辑时间点（右侧面板）', onClick: () => store.select({ kind: 'timePoint', id: tp.id }) },
+      {
+        label: '删除时间点',
+        danger: true,
+        separatorBefore: true,
+        onClick: () => {
+          store.deleteTimePoint(tp.id)
+          store.toast(`已删除时间点「${tp.name}」，Ctrl+Z 可撤销`)
+        },
+      },
+    ],
+  }
+}
+
+function onEventContext(e: MouseEvent, ev: EventItem): void {
+  e.preventDefault()
+  e.stopPropagation()
+  store.select({ kind: 'event', id: ev.id })
+  menu.value = {
+    x: e.clientX,
+    y: e.clientY,
+    items: [
+      { label: '在右侧编辑事件', onClick: () => store.select({ kind: 'event', id: ev.id }) },
+      {
+        label: '删除事件',
+        danger: true,
+        separatorBefore: true,
+        onClick: () => {
+          store.deleteEvent(ev.id)
+          store.toast(`已删除事件「${ev.name}」，Ctrl+Z 可撤销`)
+        },
+      },
+    ],
+  }
+}
+
+/* ---------------- 缩放与平移 ---------------- */
+
+function onWheel(e: WheelEvent): void {
+  const rect = rootEl.value?.getBoundingClientRect()
+  if (!rect) return
+  const mx = e.clientX - rect.left
+  const old = zoom.value
+  const next = clamp(old * Math.exp(-e.deltaY * 0.0012), 0.35, 2.6)
+  if (next === old) return
+  const worldX = (mx - ORIGIN_X - panX.value) / old
+  panX.value = mx - ORIGIN_X - worldX * next
+  zoom.value = next
+}
+
+interface PanState {
+  startX: number
+  startY: number
+  origX: number
+  origY: number
+  moved: boolean
+}
+let panState: PanState | null = null
+
+function onBackgroundDown(e: PointerEvent): void {
+  if (e.button !== 0) return
+  const target = e.target as HTMLElement
+  if (target.closest('.tl-card, .tl-marker, .tl-untimed, .tl-add-btn, .tl-tools')) return
+  panState = {
+    startX: e.clientX,
+    startY: e.clientY,
+    origX: panX.value,
+    origY: panY.value,
+    moved: false,
+  }
+}
+
+function resetView(): void {
+  zoom.value = 1
+  panX.value = 0
+  panY.value = 0
+}
+
+/* ---------------- 拖动时间点调整间距 ---------------- */
+
+interface MarkerDrag {
+  index: number
+  startX: number
+  snapshot: ResolvedTimePoint[]
+  txn: boolean
+}
+let markerDrag: MarkerDrag | null = null
+
+function onMarkerDown(e: PointerEvent, tp: ResolvedTimePoint, index: number): void {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  store.select({ kind: 'timePoint', id: tp.id })
+  if (index <= 0) return
+  markerDrag = {
+    index,
+    startX: e.clientX,
+    snapshot: store.resolvedTimePoints.map((t) => ({ ...t })),
+    txn: false,
+  }
+}
+
+/* ---------------- 拖动事件卡片吸附时间点 ---------------- */
+
+const dragPreview = ref<{ id: string; dx: number; dy: number } | null>(null)
+
+interface CardDrag {
+  id: string
+  timePointId: string
+  startX: number
+  startY: number
+  moved: boolean
+}
+let cardDrag: CardDrag | null = null
+
+function onCardDown(e: PointerEvent, ev: EventItem): void {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  store.select({ kind: 'event', id: ev.id })
+  if (!ev.timePointId) return
+  cardDrag = {
+    id: ev.id,
+    timePointId: ev.timePointId,
+    startX: e.clientX,
+    startY: e.clientY,
+    moved: false,
+  }
+}
+
+function cardStyle(ev: EventItem, row: number): Record<string, string> {
+  const tp = resolved.value.find((t) => t.id === ev.timePointId)
+  const baseX = tp ? sx(tp.x) : 0
+  const drag = dragPreview.value?.id === ev.id ? dragPreview.value : null
+  return {
+    left: `${baseX + (drag?.dx ?? 0)}px`,
+    bottom: `${AXIS_H + 16 + row * CARD_STEP + (drag?.dy ?? 0)}px`,
+  }
+}
+
+/* ---------------- 未定时间条 ---------------- */
+
+const ghost = ref<{ id: string; x: number; y: number } | null>(null)
+let untimedDrag: { id: string; name: string; startX: number; startY: number } | null = null
+
+function onUntimedDown(e: PointerEvent, ev: EventItem): void {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  store.select({ kind: 'event', id: ev.id })
+  untimedDrag = { id: ev.id, name: ev.name, startX: e.clientX, startY: e.clientY }
+}
+
+function onUntimedWheel(e: WheelEvent): void {
+  const el = e.currentTarget as HTMLElement | null
+  if (!el) return
+  el.scrollLeft += e.deltaY
+}
+
+/* ---------------- 全局指针事件 ---------------- */
+
+function onPointerMove(e: PointerEvent): void {
+  if (panState) {
+    const dx = e.clientX - panState.startX
+    const dy = e.clientY - panState.startY
+    if (!panState.moved && Math.hypot(dx, dy) < 3) return
+    panState.moved = true
+    panX.value = panState.origX + dx
+    panY.value = panState.origY + dy
+    return
+  }
+
+  if (markerDrag) {
+    const delta = (e.clientX - markerDrag.startX) / zoom.value
+    const gaps = markerDragGaps(markerDrag.snapshot, markerDrag.index, delta)
+    if (!gaps) return
+    if (!markerDrag.txn) {
+      store.beginTxn()
+      markerDrag.txn = true
+    }
+    store.applyMarkerGaps(markerDrag.index, gaps.currentGap, gaps.nextGap)
+    return
+  }
+
+  if (cardDrag) {
+    const dx = e.clientX - cardDrag.startX
+    const dy = e.clientY - cardDrag.startY
+    if (!cardDrag.moved && Math.hypot(dx, dy) < 4) return
+    cardDrag.moved = true
+    dragPreview.value = { id: cardDrag.id, dx, dy }
+    return
+  }
+
+  if (untimedDrag && !ghost.value) {
+    const dx = e.clientX - untimedDrag.startX
+    const dy = e.clientY - untimedDrag.startY
+    if (Math.hypot(dx, dy) >= 4) {
+      ghost.value = { id: untimedDrag.id, x: e.clientX, y: e.clientY }
+    }
+  }
+  if (ghost.value) {
+    ghost.value = { ...ghost.value, x: e.clientX, y: e.clientY }
+  }
+}
+
+function onPointerUp(e: PointerEvent): void {
+  if (panState) {
+    if (!panState.moved) store.clearSelection()
+    panState = null
+  }
+  if (markerDrag) {
+    if (markerDrag.txn) store.commitTxn()
+    markerDrag = null
+  }
+  if (cardDrag) {
+    const drag = cardDrag
+    cardDrag = null
+    dragPreview.value = null
+    if (drag.moved) {
+      const ev = content.value?.events.find((x) => x.id === drag.id)
+      const originTp = resolved.value.find((t) => t.id === drag.timePointId)
+      if (ev && originTp) {
+        const centerX = sx(originTp.x) + (e.clientX - drag.startX)
+        let best: ResolvedTimePoint | null = null
+        let bestDist = Number.POSITIVE_INFINITY
+        for (const tp of resolved.value) {
+          const d = Math.abs(sx(tp.x) - centerX)
+          if (d < bestDist) {
+            bestDist = d
+            best = tp
+          }
+        }
+        if (best && best.id !== ev.timePointId) {
+          store.setEventTime(ev.id, best.id)
+        }
+      }
+    }
+    return
+  }
+  if (untimedDrag) {
+    const drag = untimedDrag
+    const g = ghost.value
+    untimedDrag = null
+    ghost.value = null
+    if (!g) return
+    const rect = rootEl.value?.getBoundingClientRect()
+    if (!rect) return
+    if (e.clientY < rect.top + UNTIMED_H) return
+    if (!resolved.value.length) {
+      store.toast('还没有时间点，先在时间轴右侧点「＋ 时间点」')
+      return
+    }
+    const worldX = (e.clientX - rect.left - ORIGIN_X - panX.value) / zoom.value
+    let best: ResolvedTimePoint | null = null
+    let bestDist = Number.POSITIVE_INFINITY
+    for (const tp of resolved.value) {
+      const d = Math.abs(tp.x - worldX)
+      if (d < bestDist) {
+        bestDist = d
+        best = tp
+      }
+    }
+    if (best) {
+      store.setEventTime(drag.id, best.id)
+      store.toast(`已把「${drag.name}」放到时间点「${best.name}」`)
+    }
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerUp)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', onPointerUp)
+  if (markerDrag?.txn) store.commitTxn()
+  markerDrag = null
+  panState = null
+  cardDrag = null
+})
+</script>
+
+<template>
+  <div
+    ref="rootEl"
+    class="view timeline-view"
+    @wheel.prevent="onWheel"
+    @pointerdown="onBackgroundDown"
+    @contextmenu="onCanvasContext"
+  >
+    <!-- 未定时间条 -->
+    <div class="tl-untimed" @pointerdown.stop @wheel.prevent="onUntimedWheel">
+      <span class="tl-untimed-label">未定时间</span>
+      <div class="tl-untimed-list">
+        <span v-if="!untimed.length" class="tl-untimed-empty">这里会列出还没有时间的事件</span>
+        <div
+          v-for="ev in untimed"
+          :key="ev.id"
+          class="tl-untimed-chip"
+          :class="{ selected: isEventSelected(ev.id) }"
+          :title="`按住拖到时间轴上的某个时间点`"
+          @pointerdown="onUntimedDown($event, ev)"
+          @contextmenu="onEventContext($event, ev)"
+        >
+          {{ ev.name }}
+        </div>
+      </div>
+    </div>
+
+    <!-- 事件区 -->
+    <div class="tl-main" :style="{ transform: `translateY(${panY}px)` }">
+      <div
+        v-for="col in columns"
+        :key="`guide-${col.tp.id}`"
+        class="tl-guide"
+        :class="{ active: isTpSelected(col.tp.id) }"
+        :style="{ left: `${sx(col.tp.x)}px` }"
+      ></div>
+
+      <template v-for="col in columns" :key="`col-${col.tp.id}`">
+        <div
+          v-for="(ev, row) in col.events"
+          :key="ev.id"
+          class="tl-card"
+          :class="{
+            selected: isEventSelected(ev.id),
+            dragging: dragPreview?.id === ev.id,
+          }"
+          :style="cardStyle(ev, row)"
+          @pointerdown="onCardDown($event, ev)"
+          @contextmenu="onEventContext($event, ev)"
+        >
+          <div class="tl-card-name">{{ ev.name }}</div>
+          <div class="tl-card-meta">
+            <span v-if="locationName(ev.locationId)" class="tl-card-loc">@{{ locationName(ev.locationId) }}</span>
+            <span v-if="ev.participants.length" class="tl-card-count">{{ ev.participants.length }} 人</span>
+          </div>
+          <div class="tl-participants">
+            <span v-for="pt in ev.participants" :key="pt.id" class="tl-participant">
+              <i :style="{ background: personColor(pt.personId) }">{{ initialOf(personName(pt.personId)) }}</i>
+              {{ personName(pt.personId) }}
+            </span>
+            <span v-if="!ev.participants.length" class="tl-none">没有人物参与</span>
+          </div>
+        </div>
+      </template>
+
+      <div v-if="!resolved.length" class="view-empty">
+        <h3>时间线</h3>
+        <p>还没有时间点。点右下角「＋ 时间点」新增，或在事件的时间字段里选「+ 新时间点」，时间轴就会出来。</p>
+      </div>
+      <div v-else-if="!columns.some((c) => c.events.length) && !untimed.length" class="view-empty">
+        <h3>时间线</h3>
+        <p>时间轴已经就绪。把事件的时间设为这些时间点，它们就会落到轴上对应的位置。</p>
+      </div>
+    </div>
+
+    <!-- 时间轴 -->
+    <div class="tl-axis">
+      <div class="tl-axis-line"></div>
+      <div
+        v-for="(tp, index) in resolved"
+        :key="tp.id"
+        class="tl-marker"
+        :class="{ selected: isTpSelected(tp.id), draggable: index > 0 }"
+        :style="{ left: `${sx(tp.x)}px` }"
+        :title="index > 0 ? '左右拖动调整间距' : '第一个时间点作为起点'"
+        @pointerdown="onMarkerDown($event, tp, index)"
+        @contextmenu="onMarkerContext($event, tp)"
+      >
+        <span class="tl-marker-tick"></span>
+        <span class="tl-marker-dot"></span>
+        <span class="tl-marker-label">{{ tp.name }}</span>
+      </div>
+      <button type="button" class="tl-add-btn" @pointerdown.stop @click="addTimePointFlow">＋ 时间点</button>
+    </div>
+
+    <div class="view-tools tl-tools" @pointerdown.stop>
+      <span class="zoom-readout">{{ Math.round(zoom * 100) }}%</span>
+      <button type="button" class="tool-mini" title="重置缩放与平移" @click="resetView">重置</button>
+    </div>
+
+    <!-- 拖动未定时间事件的跟随块 -->
+    <Teleport to="body">
+      <div v-if="ghost" class="tl-ghost" :style="{ left: `${ghost.x}px`, top: `${ghost.y}px` }">
+        {{ untimed.find((e) => e.id === ghost?.id)?.name }}
+      </div>
+    </Teleport>
+
+    <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="menu.items" @close="menu = null" />
+  </div>
+</template>

@@ -1,0 +1,210 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useNovelStore } from '../store'
+import type { ViewMode } from '../types'
+import { askConfirm } from '../lib/modal'
+import { promptNovelTitle } from '../lib/dialogs'
+
+const store = useNovelStore()
+
+const views: { key: ViewMode; label: string }[] = [
+  { key: 'timeline', label: '时间线' },
+  { key: 'event', label: '事件线' },
+  { key: 'map', label: '地图线' },
+  { key: 'character', label: '人物线' },
+]
+
+const menuOpen = ref(false)
+const menuWrapEl = ref<HTMLElement | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+
+const novelTitle = computed(() => store.currentNovel?.title ?? '未命名小说')
+
+function toggleMenu(): void {
+  menuOpen.value = !menuOpen.value
+}
+
+function onDocPointerDown(e: PointerEvent): void {
+  if (!menuOpen.value) return
+  if (menuWrapEl.value && e.target instanceof Node && menuWrapEl.value.contains(e.target)) return
+  menuOpen.value = false
+}
+
+async function onNewNovel(): Promise<void> {
+  menuOpen.value = false
+  const title = await promptNovelTitle('新建小说', '', '创建')
+  if (title) store.createNovelWithTitle(title)
+}
+
+async function onRenameNovel(): Promise<void> {
+  menuOpen.value = false
+  const novel = store.currentNovel
+  if (!novel) return
+  const title = await promptNovelTitle('重命名小说', novel.title, '保存')
+  if (title) store.renameCurrentNovel(title)
+}
+
+async function onDeleteNovel(): Promise<void> {
+  menuOpen.value = false
+  const novel = store.currentNovel
+  if (!novel) return
+  const ok = await askConfirm(
+    '删除小说',
+    `确定删除《${novel.title}》吗？它的全部元素与底图都会被移除（可用导出文件恢复备份）。`,
+    { confirmText: '删除' },
+  )
+  if (ok) await store.deleteCurrentNovel()
+}
+
+function onPickNovel(id: string): void {
+  store.switchNovel(id)
+  menuOpen.value = false
+}
+
+function onImportClick(): void {
+  fileInput.value?.click()
+}
+
+async function onFileChange(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    try {
+      store.importJson(String(reader.result))
+    } catch (err) {
+      store.toast(err instanceof Error ? err.message : '导入失败')
+    }
+  }
+  reader.onerror = () => store.toast('读取文件失败')
+  reader.readAsText(file)
+}
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function onExport(): void {
+  const json = store.exportJson()
+  const d = new Date()
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `水脉-备份-${stamp}.json`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  store.toast('已导出全部小说备份')
+}
+
+onMounted(() => document.addEventListener('pointerdown', onDocPointerDown))
+onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
+</script>
+
+<template>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand" title="水脉 · 故事脉络可视化">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <defs>
+            <linearGradient id="brand-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#55a3a7" />
+              <stop offset="1" stop-color="#2a6687" />
+            </linearGradient>
+          </defs>
+          <path d="M20 4C20 4 8 18 8 26a12 12 0 0 0 24 0C32 18 20 4 20 4Z" fill="url(#brand-grad)" />
+          <path
+            d="M13.5 26.5c1.5 2.5 3.8 3.8 6.5 3.8s5-1.3 6.5-3.8"
+            fill="none"
+            stroke="#ffffff"
+            stroke-width="2"
+            stroke-linecap="round"
+            opacity="0.9"
+          />
+        </svg>
+        <span class="brand-name">水脉</span>
+        <span class="brand-sub">故事脉络</span>
+      </div>
+
+      <div ref="menuWrapEl" class="novel-menu-wrap">
+        <button type="button" class="novel-switch" :class="{ open: menuOpen }" @click="toggleMenu">
+          <span class="novel-switch-title">{{ novelTitle }}</span>
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <div v-if="menuOpen" class="novel-menu">
+          <div class="novel-menu-label">我的小说</div>
+          <button
+            v-for="novel in store.novels"
+            :key="novel.id"
+            type="button"
+            class="novel-menu-item"
+            :class="{ active: novel.id === store.currentNovelId }"
+            @click="onPickNovel(novel.id)"
+          >
+            <span class="novel-menu-item-title">{{ novel.title }}</span>
+            <span v-if="novel.id === store.currentNovelId" class="novel-check">当前</span>
+          </button>
+          <div class="novel-menu-divider"></div>
+          <button type="button" class="novel-menu-action" @click="onNewNovel">＋ 新建小说</button>
+          <button type="button" class="novel-menu-action" @click="onRenameNovel">重命名当前小说</button>
+          <button type="button" class="novel-menu-action danger" @click="onDeleteNovel">删除当前小说</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="view-tabs" aria-label="视图切换">
+      <button
+        v-for="v in views"
+        :key="v.key"
+        type="button"
+        class="view-tab"
+        :class="{ active: store.view === v.key }"
+        @click="store.setView(v.key)"
+      >
+        {{ v.label }}
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <button
+        type="button"
+        class="tool-btn"
+        :disabled="!store.canUndo"
+        title="撤销 (Ctrl+Z)"
+        @click="store.undo()"
+      >
+        撤销
+      </button>
+      <button
+        type="button"
+        class="tool-btn"
+        :disabled="!store.canRedo"
+        title="重做 (Ctrl+Shift+Z / Ctrl+Y)"
+        @click="store.redo()"
+      >
+        重做
+      </button>
+      <span class="topbar-sep"></span>
+      <button type="button" class="tool-btn" title="从 JSON 备份导入小说" @click="onImportClick">
+        导入
+      </button>
+      <button type="button" class="tool-btn" title="导出全部小说为 JSON 备份" @click="onExport">
+        导出
+      </button>
+      <input
+        ref="fileInput"
+        type="file"
+        accept="application/json,.json"
+        class="hidden-input"
+        @change="onFileChange"
+      />
+    </div>
+  </header>
+</template>
