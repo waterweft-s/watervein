@@ -1,0 +1,381 @@
+{
+  "format": "watervein",
+  "version": 1,
+  "exportedAt": "2026-12-21T00:00:00.000Z",
+  "novels": [
+    {
+      "id": "sample-liangjing",
+      "title": "两京十五日（示例）",
+      "createdAt": 1766220000000,
+      "updatedAt": 1766220000000,
+      "mapImage": null,
+      "content": {
+        "roles": [
+          "主角",
+          "配角",
+          "反派",
+          "BOSS"
+        ],
+        "timePoints": [
+          {
+            "id": "t1",
+            "name": "四月 · 南京",
+            "value": 1,
+            "gapBefore": null
+          },
+          {
+            "id": "t2",
+            "name": "四月末 · 瓜洲",
+            "value": 2,
+            "gapBefore": 150
+          },
+          {
+            "id": "t3",
+            "name": "五月 · 山东",
+            "value": 3,
+            "gapBefore": 150
+          },
+          {
+            "id": "t4",
+            "name": "六月 · 良乡",
+            "value": 4,
+            "gapBefore": 150
+          },
+          {
+            "id": "t5",
+            "name": "六月初八 · 长陵",
+            "value": 5,
+            "gapBefore": 150
+          }
+        ],
+        "persons": [
+          {
+            "id": "p1",
+            "name": "朱瞻基",
+            "role": "主角",
+            "identity": "当朝太子",
+            "faction": "大明皇室",
+            "description": "原在南京留守，宝船遇炸后隐姓埋名沿运河北上。",
+            "color": "#3f86c9",
+            "eventLine": null,
+            "chartY": null
+          },
+          {
+            "id": "p2",
+            "name": "吴定缘",
+            "role": "主角",
+            "identity": "应天府捕快",
+            "faction": "南京捕快",
+            "description": "嗜酒跛足，实为靖难忠臣铁铉遗孤，本名铁福缘。",
+            "color": "#c98a2e",
+            "eventLine": null,
+            "chartY": null
+          },
+          {
+            "id": "p3",
+            "name": "苏荆溪",
+            "role": "主角",
+            "identity": "女医",
+            "faction": "昆山医学世家",
+            "description": "医术与毒术皆精，为被殉葬的挚友王景姝复仇。",
+            "color": "#b062b0",
+            "eventLine": null,
+            "chartY": null
+          },
+          {
+            "id": "p4",
+            "name": "于谦",
+            "role": "配角",
+            "identity": "行人司行人",
+            "faction": "南京六部",
+            "description": "八品小官，凭胆识联络沿途漕运官吏与乡绅。",
+            "color": "#3f9a7a",
+            "eventLine": null,
+            "chartY": null
+          },
+          {
+            "id": "p5",
+            "name": "朱高煦",
+            "role": "反派",
+            "identity": "汉王",
+            "faction": "汉王府",
+            "description": "皇叔，在运河沿线布网截杀太子，图谋夺位。",
+            "color": "#b4483f",
+            "eventLine": null,
+            "chartY": null
+          },
+          {
+            "id": "p6",
+            "name": "梁兴甫",
+            "role": "BOSS",
+            "identity": "病佛敌",
+            "faction": "白莲教",
+            "description": "全书武功最高者，原铁铉贴身护卫，以度化为名追杀遗孤。",
+            "color": "#7a6bb5",
+            "eventLine": null,
+            "chartY": null
+          }
+        ],
+        "locations": [
+          {
+            "id": "l1",
+            "name": "南京",
+            "description": "秦淮河畔，宝船爆炸之地。",
+            "eventLine": {
+              "x": 40,
+              "y": 500
+            },
+            "map": {
+              "x": 70,
+              "y": 80,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l2",
+            "name": "瓜洲渡",
+            "description": "运河渡口，盐商汪极的水牢所在。",
+            "eventLine": {
+              "x": 190,
+              "y": 500
+            },
+            "map": {
+              "x": 420,
+              "y": 80,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l3",
+            "name": "山东运河",
+            "description": "白莲教主力围堵之处。",
+            "eventLine": {
+              "x": 340,
+              "y": 500
+            },
+            "map": {
+              "x": 70,
+              "y": 265,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l4",
+            "name": "北京良乡",
+            "description": "十五日终点，朱瞻基在此接遗诏。",
+            "eventLine": {
+              "x": 490,
+              "y": 500
+            },
+            "map": {
+              "x": 420,
+              "y": 265,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l5",
+            "name": "天寿山长陵",
+            "description": "永乐帝陵寝，明楼大火之地。",
+            "eventLine": {
+              "x": 640,
+              "y": 500
+            },
+            "map": {
+              "x": 245,
+              "y": 450,
+              "width": 300,
+              "height": 150
+            }
+          }
+        ],
+        "events": [
+          {
+            "id": "e1",
+            "name": "秦淮河宝船爆炸",
+            "description": "太子登宝船遇炸落水，十五日奔袭由此开始。",
+            "timePointId": "t1",
+            "locationId": "l1",
+            "eventLine": {
+              "x": 40,
+              "y": 50,
+              "width": 250,
+              "height": 150
+            },
+            "participants": [
+              {
+                "id": "pt1",
+                "personId": "p1",
+                "note": "落水获救，得知仁宗病危"
+              },
+              {
+                "id": "pt2",
+                "personId": "p2",
+                "note": "一眼看出爆炸是精心策划的刺杀"
+              },
+              {
+                "id": "pt3",
+                "personId": "p4",
+                "note": "送来京城密信，劝太子即刻回京"
+              }
+            ]
+          },
+          {
+            "id": "e2",
+            "name": "瓜洲水牢脱身",
+            "description": "被盐商汪极扣入水牢，四人合力反杀并夺船。",
+            "timePointId": "t2",
+            "locationId": "l2",
+            "eventLine": {
+              "x": 300,
+              "y": 50,
+              "width": 250,
+              "height": 180
+            },
+            "participants": [
+              {
+                "id": "pt4",
+                "personId": "p1",
+                "note": "第一次尝到冰水没胸的寒意"
+              },
+              {
+                "id": "pt5",
+                "personId": "p2",
+                "note": "负责动手，弄死汪极"
+              },
+              {
+                "id": "pt6",
+                "personId": "p3",
+                "note": "以医毒之术配合破局"
+              },
+              {
+                "id": "pt7",
+                "personId": "p4",
+                "note": "周旋找破绽，抓住对方软肋"
+              }
+            ]
+          },
+          {
+            "id": "e3",
+            "name": "山东遭白莲教围堵",
+            "description": "众人险些全军覆没，于谦奔走求援撑住局面。",
+            "timePointId": "t3",
+            "locationId": "l3",
+            "eventLine": {
+              "x": 560,
+              "y": 50,
+              "width": 250,
+              "height": 205
+            },
+            "participants": [
+              {
+                "id": "pt8",
+                "personId": "p1",
+                "note": "身陷重围，开始真正看见民间疾苦"
+              },
+              {
+                "id": "pt9",
+                "personId": "p2",
+                "note": "与梁兴甫数次交手"
+              },
+              {
+                "id": "pt10",
+                "personId": "p3",
+                "note": "随队救护伤员"
+              },
+              {
+                "id": "pt11",
+                "personId": "p4",
+                "note": "联络漕运官吏与乡绅，暗中相助"
+              },
+              {
+                "id": "pt12",
+                "personId": "p6",
+                "note": "以度化为名追杀遗孤，立场自成一派"
+              }
+            ]
+          },
+          {
+            "id": "e4",
+            "name": "良乡接遗诏",
+            "description": "朱瞻基在良乡接到遗诏，入宫发丧，登基为明宣宗。",
+            "timePointId": "t4",
+            "locationId": "l4",
+            "eventLine": {
+              "x": 40,
+              "y": 285,
+              "width": 250,
+              "height": 160
+            },
+            "participants": [
+              {
+                "id": "pt13",
+                "personId": "p1",
+                "note": "十五日两千余里，终在期限前赶回"
+              },
+              {
+                "id": "pt14",
+                "personId": "p2",
+                "note": "拒绝高官厚禄，只向朱瞻基讲述铁家旧事"
+              },
+              {
+                "id": "pt15",
+                "personId": "p4",
+                "note": "留在朝堂，继续直言敢谏"
+              }
+            ]
+          },
+          {
+            "id": "e5",
+            "name": "长陵明楼之火",
+            "description": "苏荆溪在天寿山永乐帝陵明楼纵火，吴定缘赴火相陪。",
+            "timePointId": "t5",
+            "locationId": "l5",
+            "eventLine": {
+              "x": 300,
+              "y": 285,
+              "width": 250,
+              "height": 145
+            },
+            "participants": [
+              {
+                "id": "pt16",
+                "personId": "p3",
+                "note": "念出殉葬女子名录后点火"
+              },
+              {
+                "id": "pt17",
+                "personId": "p2",
+                "note": "踹翻长明灯油，选择留在火里"
+              }
+            ]
+          },
+          {
+            "id": "e6",
+            "name": "汉王余党清算",
+            "description": "太子登基后，朱高煦的夺位之网彻底破产。",
+            "timePointId": null,
+            "locationId": null,
+            "eventLine": {
+              "x": 560,
+              "y": 285,
+              "width": 250,
+              "height": 120
+            },
+            "participants": [
+              {
+                "id": "pt18",
+                "personId": "p5",
+                "note": "筹谋功亏一篑，数年后再度起兵"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

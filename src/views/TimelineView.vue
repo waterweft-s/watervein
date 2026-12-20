@@ -469,10 +469,10 @@ onUnmounted(() => {
         <span class="tl-marker-dot"></span>
         <span class="tl-marker-label">{{ tp.name }}</span>
       </div>
-      <button type="button" class="tl-add-btn" @pointerdown.stop @click="addTimePointFlow">＋ 时间点</button>
     </div>
 
     <div class="view-tools tl-tools" @pointerdown.stop>
+      <button type="button" class="tool-mini" @click="addTimePointFlow">＋ 时间点</button>
       <span class="zoom-readout">{{ Math.round(zoom * 100) }}%</span>
       <button type="button" class="tool-mini" title="重置缩放与平移" @click="resetView">重置</button>
     </div>
