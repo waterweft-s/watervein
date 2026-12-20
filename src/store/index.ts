@@ -26,6 +26,7 @@ import {
   ensureEventFits,
   ensureLocationFits,
 } from '../lib/geometry'
+import { PERSON_BLOCK_H, PERSON_BLOCK_W, PLACE_GAP, findFreeSpot } from '../lib/placement'
 import { createNovel, normalizeNovel } from './normalize'
 
 const STORAGE_KEY = 'watervein:v1'
@@ -528,15 +529,39 @@ export const useNovelStore = defineStore('novel', {
         this.toast('剪贴板为空：先选中元素按 Ctrl+C 复制')
         return
       }
-      const offset = 32
-
       if (clip.kind === 'person') {
         const src = clip.item
+        let eventLine: { x: number; y: number } | null = null
+        if (src.eventLine) {
+          const occupied = [
+            ...c.events.map((e) => ({
+              x: e.eventLine.x,
+              y: e.eventLine.y,
+              width: e.eventLine.width,
+              height: e.eventLine.height,
+            })),
+            ...c.persons
+              .filter((p) => p.eventLine)
+              .map((p) => ({
+                x: p.eventLine!.x,
+                y: p.eventLine!.y,
+                width: PERSON_BLOCK_W,
+                height: PERSON_BLOCK_H,
+              })),
+          ]
+          eventLine = findFreeSpot(
+            src.eventLine.x + PERSON_BLOCK_W + PLACE_GAP,
+            src.eventLine.y,
+            PERSON_BLOCK_W,
+            PERSON_BLOCK_H,
+            occupied,
+          )
+        }
         const person: PersonItem = {
           ...deepClone(src),
           id: uid('per'),
           name: uniqueName(`${src.name} 副本`, c.persons.map((p) => p.name)),
-          eventLine: src.eventLine ? { x: src.eventLine.x + offset, y: src.eventLine.y + offset } : null,
+          eventLine,
           chartY: null,
         }
         this.transact(() => {
@@ -570,14 +595,34 @@ export const useNovelStore = defineStore('novel', {
           timePointId,
           locationId,
           participants: participants.map((p) => ({ ...p, id: uid('pt') })),
-          eventLine: {
-            x: src.eventLine.x + offset,
-            y: src.eventLine.y + offset,
-            width: src.eventLine.width,
-            height: src.eventLine.height,
-          },
+          eventLine: { ...src.eventLine },
         }
         ensureEventFits(ev)
+        const occupiedEvents = [
+          ...c.events.map((e) => ({
+            x: e.eventLine.x,
+            y: e.eventLine.y,
+            width: e.eventLine.width,
+            height: e.eventLine.height,
+          })),
+          ...c.persons
+            .filter((p) => p.eventLine)
+            .map((p) => ({
+              x: p.eventLine!.x,
+              y: p.eventLine!.y,
+              width: PERSON_BLOCK_W,
+              height: PERSON_BLOCK_H,
+            })),
+        ]
+        const spot = findFreeSpot(
+          src.eventLine.x + src.eventLine.width + PLACE_GAP,
+          src.eventLine.y,
+          ev.eventLine.width,
+          ev.eventLine.height,
+          occupiedEvents,
+        )
+        ev.eventLine.x = spot.x
+        ev.eventLine.y = spot.y
         this.transact(() => {
           c.events.push(ev)
           if (locationId) {
@@ -594,12 +639,24 @@ export const useNovelStore = defineStore('novel', {
 
       if (clip.kind === 'location') {
         const src = clip.item
+        const spot = findFreeSpot(
+          src.map.x + src.map.width + PLACE_GAP,
+          src.map.y,
+          src.map.width,
+          src.map.height,
+          c.locations.map((l) => ({
+            x: l.map.x,
+            y: l.map.y,
+            width: l.map.width,
+            height: l.map.height,
+          })),
+        )
         const loc: LocationItem = {
           ...deepClone(src),
           id: uid('loc'),
           name: uniqueName(`${src.name} 副本`, c.locations.map((l) => l.name)),
-          eventLine: src.eventLine ? { x: src.eventLine.x + offset, y: src.eventLine.y + offset } : null,
-          map: { ...src.map, x: src.map.x + offset, y: src.map.y + offset },
+          eventLine: src.eventLine ? { ...src.eventLine } : null,
+          map: { ...src.map, x: spot.x, y: spot.y },
         }
         this.transact(() => {
           c.locations.push(loc)

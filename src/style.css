@@ -1290,6 +1290,7 @@ select.input {
 
 .canvas-event {
   position: absolute;
+  z-index: 2;
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   background: var(--bg-panel);
@@ -1299,11 +1300,13 @@ select.input {
 }
 
 .canvas-event:hover {
+  z-index: 4;
   border-color: var(--accent-border);
   box-shadow: var(--shadow-md);
 }
 
 .canvas-event.selected {
+  z-index: 6;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md);
 }
@@ -1460,6 +1463,7 @@ select.input {
 
 .canvas-person {
   position: absolute;
+  z-index: 2;
   width: 88px;
   height: 68px;
   display: flex;
@@ -1476,11 +1480,13 @@ select.input {
 }
 
 .canvas-person:hover {
+  z-index: 4;
   border-color: var(--border-strong);
   box-shadow: var(--shadow-md);
 }
 
 .canvas-person.selected {
+  z-index: 6;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md);
 }
