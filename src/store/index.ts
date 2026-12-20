@@ -58,6 +58,8 @@ export const useNovelStore = defineStore('novel', {
     sidebarWidth: 268,
     inspectorCollapsed: false,
     focusNameNonce: 0,
+    /** 从人物线双击事件跳转到事件线时，请求事件线把该事件居中显示 */
+    focusEvent: null as { id: string; nonce: number } | null,
     clipboard: null as ClipboardData | null,
 
     toasts: [] as ToastItem[],
@@ -255,6 +257,18 @@ export const useNovelStore = defineStore('novel', {
 
     setView(view: ViewMode): void {
       this.view = view
+    },
+
+    focusEventInEventLine(eventId: string): void {
+      const ev = this.content?.events.find((e) => e.id === eventId)
+      if (!ev) return
+      this.selection = { kind: 'event', id: eventId }
+      this.focusEvent = { id: eventId, nonce: Date.now() + Math.random() }
+      this.view = 'event'
+    },
+
+    clearFocusEvent(): void {
+      this.focusEvent = null
     },
 
     setLibraryTab(tab: LibraryTab): void {

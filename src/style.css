@@ -2213,6 +2213,69 @@ select.input {
   font-weight: 600;
 }
 
+.cl-pop {
+  position: absolute;
+  width: 232px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transform: translateY(-100%);
+  pointer-events: none;
+  z-index: 30;
+}
+
+.cl-pop.below {
+  transform: none;
+}
+
+.cl-pop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+
+.cl-pop-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.cl-pop-pname {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-pop-note {
+  font-size: 10.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-pop-foot {
+  padding: 0 4px;
+  font-size: 10.5px;
+  color: var(--muted);
+  text-align: right;
+}
+
 .cl-label {
   position: absolute;
   left: 10px;

@@ -120,19 +120,43 @@ const chartNodes = computed<ChartNode[]>(() => {
   return out
 })
 
+/**
+ * 单调三次样条：每段左右控制点的 x 固定在 1/3、2/3 处，
+ * y 方向切线用加权调和平均做限幅，数据单调时曲线也单调，
+ * 不会 overshoot 回到前面，所以轨迹永远不会打圈交叉。
+ */
 function smoothPath(pts: { x: number; y: number }[]): string {
-  if (pts.length < 2) return ''
+  const n = pts.length
+  if (n < 2) return ''
+  const dx: number[] = []
+  const slope: number[] = []
+  for (let i = 0; i < n - 1; i += 1) {
+    const h = Math.max(0.001, pts[i + 1].x - pts[i].x)
+    dx.push(h)
+    slope.push((pts[i + 1].y - pts[i].y) / h)
+  }
+  const m: number[] = new Array(n).fill(0)
+  m[0] = slope[0]
+  m[n - 1] = slope[n - 2]
+  for (let i = 1; i < n - 1; i += 1) {
+    const s0 = slope[i - 1]
+    const s1 = slope[i]
+    if (s0 * s1 <= 0) {
+      m[i] = 0
+    } else {
+      const w1 = 2 * dx[i] + dx[i - 1]
+      const w2 = dx[i] + 2 * dx[i - 1]
+      m[i] = (w1 + w2) / (w1 / s0 + w2 / s1)
+    }
+  }
   let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const p0 = pts[i - 1] ?? pts[i]
-    const p1 = pts[i]
-    const p2 = pts[i + 1]
-    const p3 = pts[i + 2] ?? p2
-    const c1x = p1.x + (p2.x - p0.x) / 6
-    const c1y = p1.y + (p2.y - p0.y) / 6
-    const c2x = p2.x - (p3.x - p1.x) / 6
-    const c2y = p2.y - (p3.y - p1.y) / 6
-    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
+  for (let i = 0; i < n - 1; i += 1) {
+    const h = dx[i]
+    const x1 = pts[i].x + h / 3
+    const y1 = pts[i].y + (m[i] * h) / 3
+    const x2 = pts[i + 1].x - h / 3
+    const y2 = pts[i + 1].y - (m[i + 1] * h) / 3
+    d += ` C ${x1.toFixed(1)} ${y1.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}, ${pts[i + 1].x.toFixed(1)} ${pts[i + 1].y.toFixed(1)}`
   }
   return d
 }
@@ -180,11 +204,48 @@ const timeNameMap = computed(() => {
   return map
 })
 
-function nodeTitle(n: ChartNode): string {
-  const tp = n.ev.timePointId ? timeNameMap.value.get(n.ev.timePointId) ?? '' : ''
-  const names = n.participants.map((p) => p.person.name).join('、')
-  return `${n.ev.name}${tp ? ` · ${tp}` : ''} · 参与：${names}`
+const hoverId = ref<string | null>(null)
+const hovered = computed<ChartNode | null>(() => chartNodes.value.find((n) => n.ev.id === hoverId.value) ?? null)
+
+function onNodeDblClick(n: ChartNode): void {
+  store.focusEventInEventLine(n.ev.id)
 }
+
+interface PopRow {
+  key: string
+  person: PersonItem
+  note: string
+}
+
+/** 悬浮气泡里的角色列表：以事件参与者为准 */
+const popRows = computed<PopRow[]>(() => {
+  const n = hovered.value
+  const c = content.value
+  if (!n || !c) return []
+  const pmap = new Map(c.persons.map((p) => [p.id, p]))
+  const out: PopRow[] = []
+  for (const pt of n.ev.participants) {
+    const person = pmap.get(pt.personId)
+    if (person) out.push({ key: pt.id, person, note: pt.note })
+  }
+  return out
+})
+
+const popInfo = computed(() => {
+  const n = hovered.value
+  if (!n) return { style: {} as Record<string, string>, below: false, time: '' }
+  const x = nodeX(n)
+  const y = nodeY(n)
+  const W = 232
+  const left = clamp(x - W / 2, 8, Math.max(8, viewW.value - W - 8))
+  const below = y < 220
+  const top = below ? y + 18 : y - 18
+  return {
+    style: { left: `${left}px`, top: `${top}px` } as Record<string, string>,
+    below,
+    time: n.ev.timePointId ? timeNameMap.value.get(n.ev.timePointId) ?? '' : '',
+  }
+})
 
 function onNodeDown(e: PointerEvent, n: ChartNode): void {
   if (e.button !== 0) return
@@ -335,11 +396,11 @@ onUnmounted(() => {
   panState = null
 })
 
-/** 非主角泳道按顺序分配色相，主角用主色 */
+/** 所有泳道统一蓝色系：主角用饱和深蓝，其余在蓝～靛之间轮换 */
 function laneStroke(index: number, isMain: boolean): string {
-  if (isMain) return 'var(--accent)'
-  const hue = (198 + index * 47) % 360
-  return `hsl(${hue} 42% 52%)`
+  if (isMain) return '#4f8bf0'
+  const hue = 200 + ((index * 23) % 50)
+  return `hsl(${hue} 66% 68%)`
 }
 </script>
 
@@ -363,13 +424,43 @@ function laneStroke(index: number, isMain: boolean): string {
         class="cl-node"
         :class="{ selected: isEventSelected(n.ev.id) }"
         @pointerdown="onNodeDown($event, n)"
+        @pointerenter="hoverId = n.ev.id"
+        @pointerleave="hoverId = null"
+        @dblclick.stop="onNodeDblClick(n)"
       >
         <circle class="cl-node-halo" :cx="nodeX(n)" :cy="nodeY(n)" r="9" />
         <circle class="cl-node-dot" :cx="nodeX(n)" :cy="nodeY(n)" r="3.6" />
         <text class="cl-node-label" :x="nodeX(n)" :y="nodeY(n) - 13" text-anchor="middle">{{ n.ev.name }}</text>
-        <title>{{ nodeTitle(n) }}</title>
       </g>
     </svg>
+
+    <!-- 悬浮事件气泡：展示参演角色 -->
+    <div
+      v-if="hovered"
+      class="cl-pop"
+      :class="{ below: popInfo.below }"
+      :style="popInfo.style"
+      @pointerdown.stop
+      @wheel.prevent.stop
+    >
+      <div class="map-pop-head">
+        <span class="map-pop-name">{{ hovered.ev.name }}</span>
+        <span class="map-pop-count">{{ popInfo.time }}</span>
+      </div>
+      <div v-if="!popRows.length" class="map-pop-empty">还没有参与角色</div>
+      <div v-for="row in popRows" :key="row.key" class="cl-pop-row">
+        <span class="cl-avatar" :style="{ background: laneStroke(persons.indexOf(row.person), row.person.role === '主角') }">
+          <img v-if="row.person.avatar" :src="row.person.avatar" alt="" draggable="false" />
+          <template v-else>{{ initialOf(row.person.name) }}</template>
+        </span>
+        <span class="cl-pop-main">
+          <span class="cl-pop-pname">{{ row.person.name }}</span>
+          <span v-if="row.note" class="cl-pop-note">{{ row.note }}</span>
+        </span>
+        <span v-if="row.person.role === '主角'" class="cl-badge">主角</span>
+      </div>
+      <div class="cl-pop-foot">双击节点跳到事件线</div>
+    </div>
 
     <!-- 左侧人物标签（可上下拖动改高度） -->
     <div
@@ -412,6 +503,6 @@ function laneStroke(index: number, isMain: boolean): string {
       <span class="zoom-readout">{{ Math.round(zoomX * 100) }}% × {{ Math.round(zoomY * 100) }}%</span>
       <button type="button" class="tool-mini" title="重置缩放与平移" @click="resetView">重置</button>
     </div>
-    <div class="cl-hint" @pointerdown.stop>滚轮缩放横轴 · Shift + 滚轮缩放纵轴 · 拖动人物名上下调高度</div>
+    <div class="cl-hint" @pointerdown.stop>滚轮缩放横轴 · Shift + 滚轮缩放纵轴 · 拖动人物名上下调高度 · 双击事件节点跳到事件线</div>
   </div>
 </template>

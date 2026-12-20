@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onActivated, onMounted, onUnmounted, ref } from 'vue'
 import { useNovelStore } from '../store'
 import type { EventItem, LocationItem, Participant, PersonBlock, PersonItem, Selection } from '../types'
 import { clamp, initialOf, rgba } from '../lib/utils'
@@ -702,10 +702,38 @@ function onEventDrop(e: DragEvent, ev: EventItem): void {
   }
 }
 
+/** 把被请求定位的事件挪到画布中央 */
+function applyEventFocus(): void {
+  const req = store.focusEvent
+  if (!req) return
+  nextTick(() => {
+    const el = rootEl.value
+    const ev = events.value.find((e) => e.id === req.id)
+    if (!el) return
+    if (!ev) {
+      store.clearFocusEvent()
+      return
+    }
+    const rect = el.getBoundingClientRect()
+    if (rect.width < 1 || rect.height < 1) return
+    const z = zoom.value
+    const cx = ev.eventLine.x + ev.eventLine.width / 2
+    const cy = ev.eventLine.y + ev.eventLine.height / 2
+    panX.value = rect.width / 2 - cx * z
+    panY.value = rect.height / 2 - cy * z
+    store.clearFocusEvent()
+  })
+}
+
 onMounted(() => {
+  applyEventFocus()
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
   window.addEventListener('pointercancel', onPointerUp)
+})
+
+onActivated(() => {
+  applyEventFocus()
 })
 
 onUnmounted(() => {
