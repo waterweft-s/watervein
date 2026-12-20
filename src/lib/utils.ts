@@ -23,6 +23,37 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
+/** 事件主题色：用于该事件接出的因果线与无底图时的事件框 */
+export const EVENT_PALETTE = [
+  '#4fa8c2',
+  '#d98a5c',
+  '#6fc07f',
+  '#b487dd',
+  '#e06d8a',
+  '#d9bf55',
+  '#6f8fe8',
+  '#5fc2b3',
+  '#c97b5f',
+  '#9cae5a',
+]
+
+export function asHexColor(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const s = value.trim()
+  if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase()
+  if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+    return ('#' + s.slice(1).split('').map((c) => c + c).join('')).toLowerCase()
+  }
+  return null
+}
+
+export function nextEventColor(usedColors: string[]): string {
+  const used = new Set(usedColors)
+  const free = EVENT_PALETTE.find((c) => !used.has(c))
+  if (free) return free
+  return EVENT_PALETTE[usedColors.length % EVENT_PALETTE.length]
+}
+
 export function nextPersonColor(usedColors: string[]): string {
   const used = new Set(usedColors)
   const free = PERSON_PALETTE.find((c) => !used.has(c))

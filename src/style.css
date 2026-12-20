@@ -1311,6 +1311,14 @@ select.input {
   box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md);
 }
 
+/* 事件主题色：仅在没有底图时作用于事件框本身 */
+.canvas-event:not(.has-bg) {
+  border-color: var(--ev-color, var(--border-strong));
+  background:
+    linear-gradient(158deg, var(--ev-color-soft, transparent), transparent 72%),
+    var(--bg-panel);
+}
+
 .canvas-event.drop-target {
   border-color: var(--accent);
   border-style: dashed;
@@ -2427,22 +2435,18 @@ select.input {
 .ev-link {
   fill: none;
   stroke: var(--accent-border);
-  stroke-width: 2;
+  stroke-width: 2.2;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
-  transition: stroke 0.12s, stroke-width 0.12s;
+  transition: stroke-width 0.12s;
 }
 
 .ev-link.selected {
-  stroke: var(--accent);
-  stroke-width: 2.8;
+  stroke-width: 3.6;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.35));
 }
 
-#wv-arrow path {
-  fill: var(--accent-border);
-}
-
-#wv-arrow-sel path {
+#wv-arrow-temp path {
   fill: var(--accent);
 }
 
@@ -2497,4 +2501,57 @@ select.input {
   color: var(--accent);
   font-size: 14px;
   font-weight: 600;
+}
+
+/* ---- 事件颜色选择器 ---- */
+.color-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: transform 0.1s, border-color 0.1s;
+}
+
+.color-swatch:hover {
+  transform: scale(1.1);
+}
+
+.color-swatch.active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.color-custom {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px dashed var(--border-strong);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: conic-gradient(#e06d8a, #d9bf55, #6fc07f, #4fa8c2, #b487dd, #e06d8a);
+}
+
+.color-custom input {
+  position: absolute;
+  inset: -4px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0;
 }

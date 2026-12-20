@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useNovelStore } from '../store'
 import type { EventItem, LocationItem, Participant, PersonItem, Selection } from '../types'
-import { clamp, initialOf } from '../lib/utils'
+import { clamp, initialOf, rgba } from '../lib/utils'
 import { EVENT_MIN_W, eventMinHeight } from '../lib/geometry'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
 
@@ -55,6 +55,8 @@ function eventStyle(ev: EventItem): Record<string, string> {
     top: `${ev.eventLine.y}px`,
     width: `${ev.eventLine.width}px`,
     height: `${ev.eventLine.height}px`,
+    '--ev-color': ev.color,
+    '--ev-color-soft': rgba(ev.color, 0.16),
   }
 }
 
@@ -88,20 +90,43 @@ function bezierPath(a: Pt, b: Pt): string {
 interface LinkView {
   id: string
   d: string
+  color: string
+  markerId: string
 }
 
-const linkViews = computed<LinkView[]>(() => {
+interface LinkMarker {
+  id: string
+  color: string
+}
+
+/** 生成连线路径、颜色（取自接出事件）以及每种颜色对应的箭头 marker */
+const linkGraphics = computed<{ views: LinkView[]; markers: LinkMarker[] }>(() => {
   const c = content.value
-  if (!c) return []
+  if (!c) return { views: [], markers: [] }
   const byId = new Map(c.events.map((e) => [e.id, e]))
-  const out: LinkView[] = []
+  const markerByColor = new Map<string, string>()
+  const markers: LinkMarker[] = []
+  const markerFor = (color: string): string => {
+    const found = markerByColor.get(color)
+    if (found) return found
+    const id = `wv-arrow-${markers.length}`
+    markerByColor.set(color, id)
+    markers.push({ id, color })
+    return id
+  }
+  const views: LinkView[] = []
   for (const link of c.links ?? []) {
     const from = byId.get(link.from)
     const to = byId.get(link.to)
     if (!from || !to) continue
-    out.push({ id: link.id, d: bezierPath(portPos(from, 'out'), portPos(to, 'in')) })
+    views.push({
+      id: link.id,
+      d: bezierPath(portPos(from, 'out'), portPos(to, 'in')),
+      color: from.color,
+      markerId: markerFor(from.color),
+    })
   }
-  return out
+  return { views, markers }
 })
 
 interface LinkDragState {
@@ -519,14 +544,24 @@ onUnmounted(() => {
       <!-- 因果连线层（位于事件下方） -->
       <svg class="ev-link-layer" width="1" height="1" aria-hidden="true">
         <defs>
-          <marker id="wv-arrow" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-            <path d="M0,0 L10,5 L0,10 z" />
+          <marker
+            v-for="m in linkGraphics.markers"
+            :key="m.id"
+            :id="m.id"
+            viewBox="0 0 10 10"
+            refX="8.6"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto"
+          >
+            <path :fill="m.color" d="M0,0 L10,5 L0,10 z" />
           </marker>
-          <marker id="wv-arrow-sel" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto">
+          <marker id="wv-arrow-temp" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
             <path d="M0,0 L10,5 L0,10 z" />
           </marker>
         </defs>
-        <g v-for="lk in linkViews" :key="lk.id">
+        <g v-for="lk in linkGraphics.views" :key="lk.id">
           <path
             class="ev-link-hit"
             :d="lk.d"
@@ -537,7 +572,8 @@ onUnmounted(() => {
             class="ev-link"
             :class="{ selected: isSel('link', lk.id) }"
             :d="lk.d"
-            :marker-end="isSel('link', lk.id) ? 'url(#wv-arrow-sel)' : 'url(#wv-arrow)'"
+            :style="{ stroke: lk.color }"
+            :marker-end="`url(#${lk.markerId})`"
           />
         </g>
       </svg>
@@ -628,7 +664,7 @@ onUnmounted(() => {
 
       <!-- 正在拖出的连线 -->
       <svg v-if="linkDrag" class="ev-link-temp" width="1" height="1" aria-hidden="true">
-        <path :d="tempLinkPath" class="ev-link-temp-path" marker-end="url(#wv-arrow-sel)" />
+        <path :d="tempLinkPath" class="ev-link-temp-path" marker-end="url(#wv-arrow-temp)" />
       </svg>
     </div>
 

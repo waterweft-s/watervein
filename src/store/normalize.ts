@@ -9,7 +9,7 @@ import type {
   PersonItem,
   TimePoint,
 } from '../types'
-import { nextPersonColor, uid } from '../lib/utils'
+import { EVENT_PALETTE, asHexColor, nextPersonColor, uid } from '../lib/utils'
 import { sortTimePoints } from '../lib/time'
 import {
   EVENT_MIN_W,
@@ -92,6 +92,7 @@ function normalizeEvent(raw: any, index: number): EventItem {
     timePointId: raw?.timePointId ? asString(raw.timePointId) : null,
     locationId: raw?.locationId ? asString(raw.locationId) : null,
     bgImage: asImageDataUrl(raw?.bgImage),
+    color: asHexColor(raw?.color) ?? EVENT_PALETTE[index % EVENT_PALETTE.length],
     participants: Array.isArray(raw?.participants) ? raw.participants.map(normalizeParticipant) : [],
     eventLine: {
       x: asFinite(pos?.x, 120 + (index % 4) * 240),

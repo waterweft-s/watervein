@@ -16,7 +16,7 @@ import type {
   ToastItem,
   ViewMode,
 } from '../types'
-import { uid, uniqueName, nextPersonColor, deepClone } from '../lib/utils'
+import { uid, uniqueName, nextPersonColor, nextEventColor, asHexColor, deepClone } from '../lib/utils'
 import { resolveTimePoints, sortTimePoints } from '../lib/time'
 import {
   EVENT_MIN_W,
@@ -369,6 +369,7 @@ export const useNovelStore = defineStore('novel', {
         timePointId: opts.timePointId ?? null,
         locationId,
         bgImage: null,
+        color: nextEventColor(c.events.map((e) => e.color)),
         participants: [],
         eventLine: {
           x,
@@ -863,6 +864,16 @@ export const useNovelStore = defineStore('novel', {
       if (!ev || ev.bgImage === dataUrl) return
       this.transact(() => {
         ev.bgImage = dataUrl
+      })
+    },
+
+    /** 设置事件主题色（该事件接出的因果线；无底图时也作用于事件框） */
+    setEventColor(eventId: string, color: string): void {
+      const ev = this.content?.events.find((e) => e.id === eventId)
+      const hex = asHexColor(color)
+      if (!ev || !hex || ev.color === hex) return
+      this.transact(() => {
+        ev.color = hex
       })
     },
 

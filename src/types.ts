@@ -37,6 +37,8 @@ export interface EventItem {
   locationId: string | null
   /** Optional background image as a data URL */
   bgImage: string | null
+  /** Event theme color: colors this event's outgoing links, and its box when there is no bgImage */
+  color: string
   participants: Participant[]
   eventLine: {
     x: number

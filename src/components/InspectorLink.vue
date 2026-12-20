@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNovelStore } from '../store'
+import EventColorPicker from './EventColorPicker.vue'
 
 const props = defineProps<{ id: string }>()
 const store = useNovelStore()
@@ -30,6 +31,14 @@ const info = computed(() => {
       <button type="button" class="link-event" @click="store.select({ kind: 'event', id: info.to.id })">
         {{ info.to.name }}
       </button>
+    </div>
+
+    <div class="field" title="连线颜色由接出事件决定；在这里调整会同时修改该事件的颜色">
+      <span class="field-label">连线颜色（跟随接出事件）</span>
+      <EventColorPicker
+        :model-value="info.from.color"
+        @update:model-value="store.setEventColor(info.from.id, $event)"
+      />
     </div>
 
     <div class="inspector-note">

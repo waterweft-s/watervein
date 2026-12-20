@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useNovelStore } from '../store'
 import type { EventItem, ResolvedTimePoint } from '../types'
 import { clamp, initialOf } from '../lib/utils'
@@ -75,7 +75,26 @@ const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null)
 async function addTimePointFlow(): Promise<void> {
   const res = await promptTimePoint()
   if (!res) return
-  store.addTimePoint(res.name, res.value)
+  try {
+    const id = store.addTimePoint(res.name, res.value)
+    if (!id) {
+      store.toast('时间点创建失败，请重试')
+      return
+    }
+    store.toast(`已新建时间点「${store.resolvedTimePoints.find((t) => t.id === id)?.name ?? res.name}」`)
+    await nextTick()
+    // 新时间点若落在当前视口外，横向平移让它出现在画面内
+    const root = rootEl.value
+    const tp = store.resolvedTimePoints.find((t) => t.id === id)
+    if (root && tp) {
+      const screenX = sx(tp.x)
+      const width = root.clientWidth
+      if (screenX > width - 140) panX.value -= screenX - (width - 180)
+      else if (screenX < 90) panX.value += 90 - screenX
+    }
+  } catch (err) {
+    store.toast(`新建时间点失败：${err instanceof Error ? err.message : String(err)}`, 4000)
+  }
 }
 
 function onCanvasContext(e: MouseEvent): void {

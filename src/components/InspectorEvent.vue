@@ -4,6 +4,7 @@ import { useNovelStore } from '../store'
 import { askConfirm } from '../lib/modal'
 import { promptLocation, promptTimePoint } from '../lib/dialogs'
 import { processEventBgFile } from '../lib/image'
+import EventColorPicker from './EventColorPicker.vue'
 
 const props = defineProps<{ id: string }>()
 const store = useNovelStore()
@@ -146,6 +147,11 @@ async function onDelete(): Promise<void> {
           <input ref="bgInputEl" type="file" accept="image/*" class="hidden-input" @change="onBgChange" />
         </div>
       </div>
+    </div>
+
+    <div class="field" title="该事件接出的因果线用这个颜色；没有底图时事件框也用这个颜色">
+      <span class="field-label">颜色</span>
+      <EventColorPicker :model-value="ev.color" @update:model-value="store.setEventColor(ev.id, $event)" />
     </div>
 
     <label class="field">
