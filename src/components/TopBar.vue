@@ -5,7 +5,17 @@ import type { ViewMode } from '../types'
 import { askConfirm } from '../lib/modal'
 import { promptNovelTitle } from '../lib/dialogs'
 
+declare const __APP_BUILD__: string
+
 const store = useNovelStore()
+const buildId = typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : ''
+
+function hardRefresh(): void {
+  store.persistNow()
+  const url = new URL(window.location.href)
+  url.searchParams.set('v', String(Date.now()))
+  window.location.replace(url.toString())
+}
 
 const views: { key: ViewMode; label: string }[] = [
   { key: 'timeline', label: '时间线' },
@@ -197,6 +207,15 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
       </button>
       <button type="button" class="tool-btn" title="导出全部小说为 JSON 备份" @click="onExport">
         导出
+      </button>
+      <button
+        v-if="buildId"
+        type="button"
+        class="build-tag"
+        :title="`当前页面版本：${buildId}。如果刚更新过功能却没用上，点这里强制刷新到最新版本`"
+        @click="hardRefresh"
+      >
+        v{{ buildId }}
       </button>
       <input
         ref="fileInput"

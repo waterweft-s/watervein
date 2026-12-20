@@ -65,18 +65,17 @@ async function onTimeSelect(e: Event): Promise<void> {
     return
   }
   el.value = prev
-  const res = await promptTimePoint()
-  if (!res) return
   try {
-    const id = store.addTimePoint(res.name, res.value, false)
-    if (!id) {
-      store.toast('时间点创建失败，请重试')
+    const res = await promptTimePoint()
+    if (!res) return
+    const created = store.addTimePointForEvent(target.id, res.name, res.value)
+    if (!created) {
+      store.toast('时间点创建失败：找不到当前事件，请刷新页面后重试')
       return
     }
-    store.setEventTime(target.id, id)
     await nextTick()
     if (timeSelectEl.value) timeSelectEl.value.value = ev.value?.timePointId ?? ''
-    store.toast(`已新建时间点「${res.name}」`)
+    store.toast(`已新建时间点「${created.name}」`)
   } catch (err) {
     store.toast(`新建时间点失败：${err instanceof Error ? err.message : String(err)}`, 4000)
   }

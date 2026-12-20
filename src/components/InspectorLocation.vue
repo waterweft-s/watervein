@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNovelStore } from '../store'
 import { askConfirm } from '../lib/modal'
+import EventColorPicker from './EventColorPicker.vue'
 
 const props = defineProps<{ id: string }>()
 const store = useNovelStore()
@@ -47,6 +48,11 @@ async function onDelete(): Promise<void> {
       <input ref="nameInputEl" v-model="loc.name" class="input" type="text" @focus="store.beginTxn()" @blur="commitName" />
     </label>
 
+    <div class="field" title="地图线上指针图标的颜色">
+      <span class="field-label">指针颜色</span>
+      <EventColorPicker :model-value="loc.color" @update:model-value="store.setLocationColor(loc.id, $event)" />
+    </div>
+
     <label class="field">
       <span class="field-label">描述</span>
       <textarea
@@ -59,7 +65,7 @@ async function onDelete(): Promise<void> {
       />
     </label>
 
-    <div class="inspector-note">在地图线里可直接拖动地点框摆放，拖右下角调大小。</div>
+    <div class="inspector-note">在地图线里直接拖动指针摆放；鼠标移到指针上会展开其中的事件。</div>
 
     <div class="inspector-actions">
       <button type="button" class="btn btn-danger-ghost" @click="onDelete">删除地点</button>

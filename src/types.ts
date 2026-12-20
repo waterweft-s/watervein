@@ -61,6 +61,8 @@ export interface LocationItem {
   id: string
   name: string
   description: string
+  /** 地图指针颜色 */
+  color: string
   eventLine: Point2 | null
   map: {
     x: number

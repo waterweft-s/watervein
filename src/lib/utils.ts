@@ -37,6 +37,8 @@ export const EVENT_PALETTE = [
   '#9cae5a',
 ]
 
+export const DEFAULT_LOCATION_COLOR = '#d9b45a'
+
 export function asHexColor(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const s = value.trim()

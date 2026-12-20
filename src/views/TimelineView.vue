@@ -73,9 +73,9 @@ function isTpSelected(id: string): boolean {
 const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null)
 
 async function addTimePointFlow(): Promise<void> {
-  const res = await promptTimePoint()
-  if (!res) return
   try {
+    const res = await promptTimePoint()
+    if (!res) return
     const id = store.addTimePoint(res.name, res.value)
     if (!id) {
       store.toast('时间点创建失败，请重试')

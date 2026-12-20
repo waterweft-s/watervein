@@ -17,7 +17,7 @@ import type {
   ToastItem,
   ViewMode,
 } from '../types'
-import { uid, uniqueName, nextPersonColor, nextEventColor, asHexColor, deepClone } from '../lib/utils'
+import { uid, uniqueName, nextPersonColor, nextEventColor, asHexColor, deepClone, DEFAULT_LOCATION_COLOR } from '../lib/utils'
 import { resolveTimePoints, sortTimePoints } from '../lib/time'
 import {
   EVENT_MIN_W,
@@ -419,6 +419,7 @@ export const useNovelStore = defineStore('novel', {
         id: uid('loc'),
         name: uniqueName('新地点', c.locations.map((l) => l.name)),
         description: '',
+        color: DEFAULT_LOCATION_COLOR,
         eventLine: hasPos ? { x: opts.x as number, y: opts.y as number } : null,
         map: {
           x: opts.mapX ?? 80 + (n % 3) * 340,
@@ -907,6 +908,20 @@ export const useNovelStore = defineStore('novel', {
       return tp.id
     },
 
+    /** 为事件新建时间点并立即赋值（同一撤销事务内完成）；失败返回 null */
+    addTimePointForEvent(eventId: string, rawName: string, value: number | null): { id: string; name: string } | null {
+      const c = this.content
+      const ev = c?.events.find((e) => e.id === eventId)
+      if (!c || !ev) return null
+      const name = uniqueName(rawName.trim() || '时间点', c.timePoints.map((t) => t.name))
+      const tp: TimePoint = { id: uid('tp'), name, value, gapBefore: null }
+      this.transact(() => {
+        c.timePoints = sortTimePoints([...c.timePoints, tp])
+        ev.timePointId = tp.id
+      })
+      return { id: tp.id, name }
+    },
+
     setTimePointName(id: string, name: string): void {
       const tp = this.content?.timePoints.find((t) => t.id === id)
       if (!tp) return
@@ -988,6 +1003,16 @@ export const useNovelStore = defineStore('novel', {
       if (!ev || !hex || ev.color === hex) return
       this.transact(() => {
         ev.color = hex
+      })
+    },
+
+    /** 设置地点在地图线上的指针颜色 */
+    setLocationColor(locationId: string, color: string): void {
+      const loc = this.content?.locations.find((l) => l.id === locationId)
+      const hex = asHexColor(color)
+      if (!loc || !hex || loc.color === hex) return
+      this.transact(() => {
+        loc.color = hex
       })
     },
 

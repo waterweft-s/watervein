@@ -46,7 +46,7 @@ const viewTip = computed(() => {
     case 'timeline':
       return '滚轮缩放时间轴；左键拖空白平移；拖时间点调间距；拖事件卡片吸附改时间。'
     case 'map':
-      return '滚轮缩放画布；左键拖空白平移；右键空白或地点内可新建；事件拖到地点框内即归入该地点。'
+      return '滚轮缩放画布；左键拖空白平移；右键空白处新建地点；拖动指针摆放；鼠标移到指针上展开其中的事件。'
     case 'character':
       return '滚轮缩放横轴，Shift+滚轮缩放纵轴；左键拖空白平移；拖动左侧人物名可调整人物线高度。'
     default:

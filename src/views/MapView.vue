@@ -2,13 +2,6 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useNovelStore } from '../store'
 import type { EventItem, LocationItem } from '../types'
-import {
-  LOC_MIN_W,
-  MAP_EVENT_H,
-  MAP_EVENT_W,
-  locationChildPositions,
-  locationMinHeight,
-} from '../lib/geometry'
 import { clamp } from '../lib/utils'
 import { processMapFile } from '../lib/image'
 import { promptLocation } from '../lib/dialogs'
@@ -71,28 +64,24 @@ function isEventSelected(id: string): boolean {
 
 /* ---------------- 定位计算 ---------------- */
 
-function locStyle(loc: LocationItem): Record<string, string> {
+const hoveredLocId = ref<string | null>(null)
+
+function pinStyle(loc: LocationItem): Record<string, string> {
   return {
     left: `${panX.value + loc.map.x * zoom.value}px`,
     top: `${panY.value + loc.map.y * zoom.value}px`,
-    width: `${loc.map.width}px`,
-    height: `${loc.map.height}px`,
   }
 }
 
-const evDrag = ref<{ id: string; dx: number; dy: number } | null>(null)
-const dropLocId = ref<string | null>(null)
+function eventsAt(loc: LocationItem): EventItem[] {
+  return eventsByLoc.value.get(loc.id) ?? []
+}
 
-function chipStyle(loc: LocationItem, list: EventItem[], index: number): Record<string, string> {
-  const pos = locationChildPositions(list.length, loc.map.width)[index] ?? { x: 12, y: 46 }
-  const ev = list[index]
-  const drag = evDrag.value && ev && evDrag.value.id === ev.id ? evDrag.value : null
-  return {
-    left: `${pos.x + (drag?.dx ?? 0)}px`,
-    top: `${pos.y + (drag?.dy ?? 0)}px`,
-    width: `${MAP_EVENT_W}px`,
-    height: `${MAP_EVENT_H}px`,
-  }
+/** 指针靠右时把事件气泡翻到左侧，避免超出画布 */
+function popLeft(loc: LocationItem): boolean {
+  const screenX = panX.value + loc.map.x * zoom.value
+  const width = rootEl.value?.clientWidth ?? 900
+  return screenX > width - 270
 }
 
 function toWorld(clientX: number, clientY: number): { x: number; y: number } | null {
@@ -131,7 +120,7 @@ const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null)
 
 function onCanvasContext(e: MouseEvent): void {
   const target = e.target as HTMLElement
-  if (target.closest('.map-loc, .map-tools, .view-tools')) return
+  if (target.closest('.map-pin-wrap, .map-tools, .view-tools')) return
   e.preventDefault()
   const cx = e.clientX
   const cy = e.clientY
@@ -211,8 +200,8 @@ async function addLocAt(clientX: number, clientY: number): Promise<void> {
   const pos = toWorld(clientX, clientY)
   if (!pos) return
   const id = store.addLocation({
-    mapX: Math.max(0, pos.x - 30),
-    mapY: Math.max(0, pos.y - 16),
+    mapX: Math.max(0, pos.x),
+    mapY: Math.max(0, pos.y),
   })
   store.transact(() => {
     const loc = store.content?.locations.find((l) => l.id === id)
@@ -265,30 +254,10 @@ interface LocDrag {
 }
 let locDrag: LocDrag | null = null
 
-interface ResizeDrag {
-  id: string
-  startX: number
-  startY: number
-  origW: number
-  origH: number
-  moved: boolean
-  txn: boolean
-}
-let resizeDrag: ResizeDrag | null = null
-
-interface ChipDrag {
-  id: string
-  locationId: string
-  startX: number
-  startY: number
-  moved: boolean
-}
-let chipDrag: ChipDrag | null = null
-
 function onBackgroundDown(e: PointerEvent): void {
   if (e.button !== 0) return
   const target = e.target as HTMLElement
-  if (target.closest('.map-loc, .map-tools, .view-tools')) return
+  if (target.closest('.map-pin-wrap, .map-tools, .view-tools')) return
   panState = {
     startX: e.clientX,
     startY: e.clientY,
@@ -301,6 +270,7 @@ function onBackgroundDown(e: PointerEvent): void {
 function onLocDown(e: PointerEvent, loc: LocationItem): void {
   if (e.button !== 0) return
   e.stopPropagation()
+  hoveredLocId.value = null
   store.select({ kind: 'location', id: loc.id })
   locDrag = {
     id: loc.id,
@@ -313,43 +283,8 @@ function onLocDown(e: PointerEvent, loc: LocationItem): void {
   }
 }
 
-function onLocResizeDown(e: PointerEvent, loc: LocationItem): void {
-  if (e.button !== 0) return
+function onPopDown(e: PointerEvent): void {
   e.stopPropagation()
-  store.select({ kind: 'location', id: loc.id })
-  resizeDrag = {
-    id: loc.id,
-    startX: e.clientX,
-    startY: e.clientY,
-    origW: loc.map.width,
-    origH: loc.map.height,
-    moved: false,
-    txn: false,
-  }
-}
-
-function onChipDown(e: PointerEvent, ev: EventItem, loc: LocationItem): void {
-  if (e.button !== 0) return
-  e.stopPropagation()
-  store.select({ kind: 'event', id: ev.id })
-  chipDrag = {
-    id: ev.id,
-    locationId: loc.id,
-    startX: e.clientX,
-    startY: e.clientY,
-    moved: false,
-  }
-}
-
-function locAtPoint(clientX: number, clientY: number): LocationItem | null {
-  const pos = toWorld(clientX, clientY)
-  if (!pos) return null
-  for (const loc of locations.value) {
-    if (pos.x >= loc.map.x && pos.x <= loc.map.x + loc.map.width && pos.y >= loc.map.y && pos.y <= loc.map.y + loc.map.height) {
-      return loc
-    }
-  }
-  return null
 }
 
 function onPointerMove(e: PointerEvent): void {
@@ -381,38 +316,6 @@ function onPointerMove(e: PointerEvent): void {
     }
     return
   }
-
-  if (resizeDrag) {
-    const dx = e.clientX - resizeDrag.startX
-    const dy = e.clientY - resizeDrag.startY
-    if (!resizeDrag.moved) {
-      if (Math.hypot(dx, dy) < 3) return
-      resizeDrag.moved = true
-    }
-    if (!resizeDrag.txn) {
-      store.beginTxn()
-      resizeDrag.txn = true
-    }
-    const loc = content.value?.locations.find((l) => l.id === resizeDrag!.id)
-    if (loc) {
-      const count = eventsByLoc.value.get(loc.id)?.length ?? 0
-      const newW = Math.max(LOC_MIN_W, resizeDrag.origW + dx / zoom.value)
-      const minH = locationMinHeight(newW, count)
-      loc.map.width = newW
-      loc.map.height = Math.max(minH, resizeDrag.origH + dy / zoom.value)
-    }
-    return
-  }
-
-  if (chipDrag) {
-    const dx = e.clientX - chipDrag.startX
-    const dy = e.clientY - chipDrag.startY
-    if (!chipDrag.moved && Math.hypot(dx, dy) < 4) return
-    chipDrag.moved = true
-    evDrag.value = { id: chipDrag.id, dx, dy }
-    const target = locAtPoint(e.clientX, e.clientY)
-    dropLocId.value = target && target.id !== chipDrag.locationId ? target.id : null
-  }
 }
 
 function onPointerUp(): void {
@@ -424,53 +327,22 @@ function onPointerUp(): void {
     if (locDrag.txn) store.commitTxn()
     locDrag = null
   }
-  if (resizeDrag) {
-    if (resizeDrag.txn) store.commitTxn()
-    resizeDrag = null
-  }
-  if (chipDrag) {
-    const drag = chipDrag
-    chipDrag = null
-    evDrag.value = null
-    dropLocId.value = null
-    if (drag.moved) {
-      const ev = content.value?.events.find((x) => x.id === drag.id)
-      const target = locAtPoint(lastClientX, lastClientY)
-      if (ev && target && target.id !== drag.locationId) {
-        store.setEventLocation(ev.id, target.id)
-        store.toast(`已把「${ev.name}」归入地点「${target.name}」`)
-      }
-    }
-  }
 }
-
-let lastClientX = 0
-let lastClientY = 0
 
 onMounted(() => {
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
   window.addEventListener('pointercancel', onPointerUp)
-  window.addEventListener('pointermove', trackPointer)
 })
 
 onUnmounted(() => {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
-  window.removeEventListener('pointermove', trackPointer)
   if (locDrag?.txn) store.commitTxn()
-  if (resizeDrag?.txn) store.commitTxn()
   locDrag = null
-  resizeDrag = null
-  chipDrag = null
   panState = null
 })
-
-function trackPointer(e: PointerEvent): void {
-  lastClientX = e.clientX
-  lastClientY = e.clientY
-}
 </script>
 
 <template>
@@ -485,51 +357,63 @@ function trackPointer(e: PointerEvent): void {
 
     <img v-if="mapImage" class="map-bg" :src="mapImage.dataUrl" :style="bgStyle" alt="地图底图" draggable="false" />
 
-    <!-- 地点容器 -->
+    <!-- 地点指针 -->
     <div
       v-for="loc in locations"
       :key="loc.id"
-      class="map-loc"
-      :class="{ selected: isLocSelected(loc.id), 'drop-target': dropLocId === loc.id }"
-      :style="locStyle(loc)"
+      class="map-pin-wrap"
+      :class="{ selected: isLocSelected(loc.id), open: hoveredLocId === loc.id }"
+      :style="pinStyle(loc)"
+      @pointerenter="hoveredLocId = loc.id"
+      @pointerleave="hoveredLocId = null"
       @pointerdown="onLocDown($event, loc)"
       @contextmenu="onLocContext($event, loc)"
     >
-      <div class="map-loc-head">
-        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+      <div class="map-pin" :style="{ color: loc.color }">
+        <svg viewBox="0 0 32 42" width="30" height="40" aria-hidden="true">
           <path
-            d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"
-            fill="none"
+            d="M16 3.2C9.7 3.2 4.6 8.3 4.6 14.6 4.6 23.4 16 38.4 16 38.4s11.4-15 11.4-23.8C27.4 8.3 22.3 3.2 16 3.2Z"
+            fill="currentColor"
+            fill-opacity="0.16"
             stroke="currentColor"
-            stroke-width="1.8"
+            stroke-width="2.6"
             stroke-linejoin="round"
           />
-          <circle cx="12" cy="10" r="2.4" fill="currentColor" />
+          <circle cx="16" cy="14.6" r="4.4" fill="currentColor" />
         </svg>
-        <span class="map-loc-name">{{ loc.name }}</span>
-        <span class="map-loc-count">{{ eventsByLoc.get(loc.id)?.length ?? 0 }} 个事件</span>
       </div>
+      <div class="map-pin-name">{{ loc.name }}</div>
 
       <div
-        v-for="(ev, index) in eventsByLoc.get(loc.id) ?? []"
-        :key="ev.id"
-        class="map-ev"
-        :class="{ selected: isEventSelected(ev.id), dragging: evDrag?.id === ev.id }"
-        :style="chipStyle(loc, eventsByLoc.get(loc.id) ?? [], index)"
-        @pointerdown="onChipDown($event, ev, loc)"
-        @contextmenu="onChipContext($event, ev)"
+        v-if="hoveredLocId === loc.id"
+        class="map-pin-pop"
+        :class="{ left: popLeft(loc) }"
+        @pointerdown="onPopDown"
+        @contextmenu.stop.prevent
       >
-        <span class="map-ev-name">{{ ev.name }}</span>
-        <span v-if="timeName(ev.timePointId)" class="map-ev-time">{{ timeName(ev.timePointId) }}</span>
+        <div class="map-pop-head">
+          <span class="map-pop-name">{{ loc.name }}</span>
+          <span class="map-pop-count">{{ eventsAt(loc).length }} 个事件</span>
+        </div>
+        <div v-if="!eventsAt(loc).length" class="map-pop-empty">还没有事件落在这里</div>
+        <button
+          v-for="ev in eventsAt(loc)"
+          :key="ev.id"
+          type="button"
+          class="map-pop-ev"
+          :class="{ selected: isEventSelected(ev.id) }"
+          @click.stop="store.select({ kind: 'event', id: ev.id })"
+          @contextmenu.stop.prevent="onChipContext($event, ev)"
+        >
+          <span class="map-ev-name">{{ ev.name }}</span>
+          <span v-if="timeName(ev.timePointId)" class="map-ev-time">{{ timeName(ev.timePointId) }}</span>
+        </button>
       </div>
-
-      <div class="map-loc-empty" v-if="!(eventsByLoc.get(loc.id)?.length ?? 0)">还没有事件落在这里</div>
-      <div class="map-loc-resize" title="拖动调整大小" @pointerdown="onLocResizeDown($event, loc)"></div>
     </div>
 
     <div v-if="!locations.length && !mapImage" class="view-empty">
       <h3>地图线</h3>
-      <p>上传一张底图（可选），然后右键空白处新建地点；给事件设好地点，它会自动落进对应的地点框里。</p>
+      <p>上传一张底图（可选），然后右键空白处新建地点；给事件设好地点，它就会收进对应的地点指针里，鼠标移上去展开。</p>
     </div>
 
     <div class="map-tools canvas-ui" @pointerdown.stop>

@@ -10,7 +10,7 @@ import type {
   PersonItem,
   TimePoint,
 } from '../types'
-import { EVENT_PALETTE, asHexColor, nextPersonColor, uid } from '../lib/utils'
+import { DEFAULT_LOCATION_COLOR, EVENT_PALETTE, asHexColor, nextPersonColor, uid } from '../lib/utils'
 import { sortTimePoints } from '../lib/time'
 import {
   EVENT_MIN_W,
@@ -114,6 +114,7 @@ function normalizeLocation(raw: any, index: number): LocationItem {
     id: asString(raw?.id) || uid('loc'),
     name: asString(raw?.name, '未命名地点'),
     description: asString(raw?.description),
+    color: asHexColor(raw?.color) ?? DEFAULT_LOCATION_COLOR,
     eventLine,
     map: {
       x: asFinite(map?.x, 80 + (index % 3) * 340),

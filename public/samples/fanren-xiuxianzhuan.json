@@ -1,0 +1,365 @@
+{
+  "format": "watervein",
+  "version": 1,
+  "exportedAt": "2026-12-21T00:00:00.000Z",
+  "novels": [
+    {
+      "id": "sample-fanren-xiuxianzhuan",
+      "title": "凡人修仙传（示例）",
+      "createdAt": 1766260000000,
+      "updatedAt": 1766260000000,
+      "mapImage": null,
+      "content": {
+        "roles": ["主角", "配角", "反派", "BOSS"],
+        "timePoints": [
+          { "id": "t1", "name": "凡人少年 · 青牛镇", "value": 1, "gapBefore": null },
+          { "id": "t2", "name": "七玄门学艺", "value": 2, "gapBefore": null },
+          { "id": "t3", "name": "黄枫谷修仙", "value": 3, "gapBefore": null },
+          { "id": "t4", "name": "乱星海闯荡", "value": 4, "gapBefore": null },
+          { "id": "t5", "name": "重返天南", "value": 5, "gapBefore": null },
+          { "id": "t6", "name": "飞升灵界", "value": 6, "gapBefore": null },
+          { "id": "t7", "name": "灵界纵横", "value": 7, "gapBefore": null },
+          { "id": "t8", "name": "飞升仙界", "value": 8, "gapBefore": null }
+        ],
+        "persons": [
+          {
+            "id": "p1",
+            "name": "韩立",
+            "role": "主角",
+            "identity": "青牛镇少年 · 落云宗长老",
+            "faction": "修仙者",
+            "description": "灵根平庸却心性坚毅，凭神秘小瓶催熟灵药，步步登仙。",
+            "color": "#3f86c9",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p2",
+            "name": "南宫婉",
+            "role": "主角",
+            "identity": "掩月宗修士",
+            "faction": "天南修仙界",
+            "description": "清冷出尘的掩月宗女修，与韩立在血色禁地患难结缘，后结为道侣。",
+            "color": "#b062b0",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p3",
+            "name": "墨大夫",
+            "role": "反派",
+            "identity": "七玄门医师",
+            "faction": "七玄门",
+            "description": "表面慈和，实为凡人医修，收韩立为徒只图夺舍，反被将计就计。",
+            "color": "#b4483f",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p4",
+            "name": "厉飞雨",
+            "role": "配角",
+            "identity": "七玄门弟子",
+            "faction": "七玄门",
+            "description": "韩立少年时期的挚友，性情刚烈、重情重义。",
+            "color": "#d98a5c",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p5",
+            "name": "紫灵",
+            "role": "配角",
+            "identity": "妙音门少主",
+            "faction": "乱星海",
+            "description": "容颜绝世的乱星海女修，与韩立患难相交。",
+            "color": "#e06d8a",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p6",
+            "name": "元瑶",
+            "role": "配角",
+            "identity": "乱星海女修",
+            "faction": "乱星海",
+            "description": "在乱星海与韩立相识，重情重义，数次相助。",
+            "color": "#5fc2b3",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p7",
+            "name": "银月",
+            "role": "配角",
+            "identity": "银月狼族器灵",
+            "faction": "青竹蜂云剑",
+            "description": "寄居飞剑中的狼妖器灵，认韩立为主，随其飞升灵界，渐成合体期大能。",
+            "color": "#8b9bb4",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p8",
+            "name": "大衍神君",
+            "role": "配角",
+            "identity": "傀儡宗师残魂",
+            "faction": "散修",
+            "description": "一代傀儡宗师，残魂寄居傀儡之中，与韩立亦师亦友。",
+            "color": "#d9bf55",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p9",
+            "name": "玄骨上人",
+            "role": "BOSS",
+            "identity": "乱星海魔道老怪",
+            "faction": "乱星海",
+            "description": "修为高深的魔道修士，与韩立争夺虚天鼎结下死仇。",
+            "color": "#7a6bb5",
+            "avatar": null,
+            "chartY": null
+          }
+        ],
+        "locations": [
+          {
+            "id": "l1",
+            "name": "七玄门",
+            "description": "越国凡俗门派，韩立修仙的起点。",
+            "eventLine": null,
+            "map": { "x": 70, "y": 70, "width": 300, "height": 150 }
+          },
+          {
+            "id": "l2",
+            "name": "黄枫谷",
+            "description": "越国修仙门派，韩立拜入宗门、筑基成长之地。",
+            "eventLine": null,
+            "map": { "x": 420, "y": 70, "width": 300, "height": 220 }
+          },
+          {
+            "id": "l3",
+            "name": "乱星海",
+            "description": "海外群岛散落之地，韩立结丹、闯虚天殿之所。",
+            "eventLine": null,
+            "map": { "x": 770, "y": 70, "width": 300, "height": 150 }
+          },
+          {
+            "id": "l4",
+            "name": "天南 · 落云宗",
+            "description": "天南修仙界，韩立元婴后重返之地。",
+            "eventLine": null,
+            "map": { "x": 70, "y": 270, "width": 300, "height": 150 }
+          },
+          {
+            "id": "l5",
+            "name": "大晋",
+            "description": "天南之外的修仙王朝，地广人多、宗门林立。",
+            "eventLine": null,
+            "map": { "x": 420, "y": 270, "width": 300, "height": 150 }
+          },
+          {
+            "id": "l6",
+            "name": "天渊城",
+            "description": "灵界人妖两族边境雄城，飞升修士落脚之处。",
+            "eventLine": null,
+            "map": { "x": 770, "y": 270, "width": 300, "height": 150 }
+          },
+          {
+            "id": "l7",
+            "name": "青元宫",
+            "description": "韩立在灵界所创道统。",
+            "eventLine": null,
+            "map": { "x": 70, "y": 460, "width": 300, "height": 150 }
+          }
+        ],
+        "events": [
+          {
+            "id": "e1",
+            "name": "初入七玄门",
+            "description": "七玄门招收记名弟子，韩立被墨大夫收为亲传。",
+            "timePointId": "t1",
+            "locationId": "l1",
+            "bgImage": null,
+            "color": "#3f86c9",
+            "eventLine": { "x": 40, "y": 50, "width": 250, "height": 160 },
+            "participants": [
+              { "id": "pt1", "personId": "p1", "note": "被墨大夫收为亲传，修炼长春功", "dx": 0, "dy": 0 },
+              { "id": "pt2", "personId": "p4", "note": "同期弟子，与韩立结为挚友", "dx": 0, "dy": 0 },
+              { "id": "pt3", "personId": "p3", "note": "收徒实有所图，暗中窥伺其根骨", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e2",
+            "name": "墨大夫夺舍",
+            "description": "墨大夫图穷匕见欲夺舍韩立，反被韩立将计就计反杀。",
+            "timePointId": "t2",
+            "locationId": "l1",
+            "bgImage": null,
+            "color": "#b4483f",
+            "eventLine": { "x": 320, "y": 50, "width": 250, "height": 160 },
+            "participants": [
+              { "id": "pt4", "personId": "p1", "note": "将计就计，以毒制敌反杀夺舍者", "dx": 0, "dy": 0 },
+              { "id": "pt5", "personId": "p3", "note": "夺舍失败，身死道消", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e3",
+            "name": "掌天瓶催熟灵药",
+            "description": "韩立得神秘小瓶，瓶中绿液可催熟灵药，借此换取资源拜入黄枫谷。",
+            "timePointId": "t2",
+            "locationId": "l2",
+            "bgImage": null,
+            "color": "#3f9a7a",
+            "eventLine": { "x": 600, "y": 50, "width": 250, "height": 160 },
+            "participants": [
+              { "id": "pt6", "personId": "p1", "note": "发现掌天瓶催熟灵药之能，凭此精进修为", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e4",
+            "name": "血色禁地试炼",
+            "description": "黄枫谷弟子入血色禁地试炼，韩立与掩月宗南宫婉患难与共，结下道侣之缘。",
+            "timePointId": "t3",
+            "locationId": "l2",
+            "bgImage": null,
+            "color": "#b062b0",
+            "eventLine": { "x": 880, "y": 50, "width": 250, "height": 160 },
+            "participants": [
+              { "id": "pt7", "personId": "p1", "note": "夺取筑基丹，险中突破", "dx": 0, "dy": 0 },
+              { "id": "pt8", "personId": "p2", "note": "掩月宗修士，与韩立患难结缘", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e5",
+            "name": "黄枫谷之变",
+            "description": "魔道入侵越国，黄枫谷被迫撤离，韩立与南宫婉匆匆别过，孤身远走。",
+            "timePointId": "t3",
+            "locationId": "l2",
+            "bgImage": null,
+            "color": "#d98a5c",
+            "eventLine": { "x": 40, "y": 290, "width": 250, "height": 160 },
+            "participants": [
+              { "id": "pt9", "personId": "p1", "note": "奉师命断后，辗转遁走乱星海", "dx": 0, "dy": 0 },
+              { "id": "pt10", "personId": "p2", "note": "随掩月宗撤离，与韩立各奔前程", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e6",
+            "name": "乱星海结丹",
+            "description": "韩立以傀儡与毒术在乱星海立足，结识妙音门紫灵、女修元瑶，终成金丹。",
+            "timePointId": "t4",
+            "locationId": "l3",
+            "bgImage": null,
+            "color": "#4fa8c2",
+            "eventLine": { "x": 320, "y": 290, "width": 250, "height": 160 },
+            "participants": [
+              { "id": "pt11", "personId": "p1", "note": "结丹成功，青竹蜂云剑小成", "dx": 0, "dy": 0 },
+              { "id": "pt12", "personId": "p5", "note": "妙音门少主，与韩立患难相交", "dx": 0, "dy": 0 },
+              { "id": "pt13", "personId": "p6", "note": "乱星海女修，重情重义", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e7",
+            "name": "虚天殿夺鼎",
+            "description": "虚天殿开启，韩立潜入夺宝得虚天鼎，与玄骨上人结下死仇；银月认主寄居飞剑。",
+            "timePointId": "t4",
+            "locationId": "l3",
+            "bgImage": null,
+            "color": "#7a6bb5",
+            "eventLine": { "x": 600, "y": 290, "width": 250, "height": 190 },
+            "participants": [
+              { "id": "pt14", "personId": "p1", "note": "夺取虚天鼎，收服器灵银月", "dx": 0, "dy": 0 },
+              { "id": "pt15", "personId": "p5", "note": "同闯虚天殿，险象环生", "dx": 0, "dy": 0 },
+              { "id": "pt16", "personId": "p7", "note": "银月狼族器灵，认韩立为主", "dx": 0, "dy": 0 },
+              { "id": "pt17", "personId": "p8", "note": "傀儡宗师残魂，授韩立傀儡术", "dx": 0, "dy": 0 },
+              { "id": "pt18", "personId": "p9", "note": "争夺虚天鼎失败，誓杀韩立", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e8",
+            "name": "重返天南",
+            "description": "韩立携元婴修为重返天南，入落云宗，与南宫婉重逢，结为道侣。",
+            "timePointId": "t5",
+            "locationId": "l4",
+            "bgImage": null,
+            "color": "#6fc07f",
+            "eventLine": { "x": 880, "y": 290, "width": 250, "height": 160 },
+            "participants": [
+              { "id": "pt19", "personId": "p1", "note": "元婴大成，名震天南", "dx": 0, "dy": 0 },
+              { "id": "pt20", "personId": "p2", "note": "与韩立重逢，结为道侣", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e9",
+            "name": "大晋之行",
+            "description": "为寻机缘与解药，韩立远赴大晋历练，修为更进一步。",
+            "timePointId": "t5",
+            "locationId": "l5",
+            "bgImage": null,
+            "color": "#d9bf55",
+            "eventLine": { "x": 40, "y": 530, "width": 250, "height": 160 },
+            "participants": [
+              { "id": "pt21", "personId": "p1", "note": "赴大晋游历，历练神通", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e10",
+            "name": "飞升灵界",
+            "description": "韩立渡过天劫飞升灵界，落脚人妖边境雄城天渊城，银月化形相随。",
+            "timePointId": "t6",
+            "locationId": "l6",
+            "bgImage": null,
+            "color": "#6f8fe8",
+            "eventLine": { "x": 320, "y": 530, "width": 250, "height": 170 },
+            "participants": [
+              { "id": "pt22", "personId": "p1", "note": "飞升灵界，重修功法", "dx": 0, "dy": 0 },
+              { "id": "pt23", "personId": "p7", "note": "以器灵之身相随，逐渐化形", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e11",
+            "name": "青元宫开府",
+            "description": "韩立在灵界站稳脚跟，创立青元宫，纵横各族，终成一方大能。",
+            "timePointId": "t7",
+            "locationId": "l7",
+            "bgImage": null,
+            "color": "#5fc2b3",
+            "eventLine": { "x": 600, "y": 530, "width": 250, "height": 170 },
+            "participants": [
+              { "id": "pt24", "personId": "p1", "note": "创青元宫，登临灵界之巅", "dx": 0, "dy": 0 },
+              { "id": "pt25", "personId": "p7", "note": "修成合体期大能，为韩立臂助", "dx": 0, "dy": 0 }
+            ]
+          },
+          {
+            "id": "e12",
+            "name": "飞升仙界",
+            "description": "历尽万载苦修与重重劫数，韩立终破界飞升仙界。",
+            "timePointId": "t8",
+            "locationId": null,
+            "bgImage": null,
+            "color": "#e06d8a",
+            "eventLine": { "x": 880, "y": 530, "width": 250, "height": 150 },
+            "participants": [
+              { "id": "pt26", "personId": "p1", "note": "万载苦修，终飞升仙界", "dx": 0, "dy": 0 }
+            ]
+          }
+        ],
+        "links": [
+          { "id": "ln1", "from": "e1", "to": "e2" },
+          { "id": "ln2", "from": "e2", "to": "e3" },
+          { "id": "ln3", "from": "e3", "to": "e4" },
+          { "id": "ln4", "from": "e4", "to": "e5" },
+          { "id": "ln5", "from": "e5", "to": "e6" },
+          { "id": "ln6", "from": "e6", "to": "e7" },
+          { "id": "ln7", "from": "e7", "to": "e8" },
+          { "id": "ln8", "from": "e8", "to": "e9" },
+          { "id": "ln9", "from": "e9", "to": "e10" },
+          { "id": "ln10", "from": "e10", "to": "e11" },
+          { "id": "ln11", "from": "e11", "to": "e12" }
+        ],
+        "blocks": []
+      }
+    }
+  ]
+}
