@@ -9,6 +9,7 @@ import type {
   MapImage,
   Novel,
   NovelContent,
+  PersonBlock,
   PersonItem,
   ResolvedTimePoint,
   Selection,
@@ -239,6 +240,7 @@ export const useNovelStore = defineStore('novel', {
         return
       }
       if (s.kind === 'person' && !c.persons.some((p) => p.id === s.id)) this.selection = null
+      else if (s.kind === 'block' && !(c.blocks ?? []).some((b) => b.id === s.id)) this.selection = null
       else if (s.kind === 'event' && !c.events.some((e) => e.id === s.id)) this.selection = null
       else if (s.kind === 'location' && !c.locations.some((l) => l.id === s.id)) this.selection = null
       else if (s.kind === 'timePoint' && !c.timePoints.some((t) => t.id === s.id)) this.selection = null
@@ -333,12 +335,24 @@ export const useNovelStore = defineStore('novel', {
         description: '',
         color: nextPersonColor(c.persons.map((p) => p.color)),
         avatar: null,
-        eventLine: hasPos ? { x: opts.x as number, y: opts.y as number } : null,
         chartY: null,
       }
       this.transact(() => {
         c.persons.push(person)
-        if (opts.select !== false) {
+        if (hasPos) {
+          const block: PersonBlock = {
+            id: uid('pb'),
+            personId: person.id,
+            x: opts.x as number,
+            y: opts.y as number,
+          }
+          c.blocks.push(block)
+          if (opts.select !== false) {
+            this.selection = { kind: 'block', id: block.id }
+            this.libraryTab = 'person'
+            this.focusNameNonce += 1
+          }
+        } else if (opts.select !== false) {
           this.selection = { kind: 'person', id: person.id }
           this.libraryTab = 'person'
           this.focusNameNonce += 1
@@ -424,19 +438,43 @@ export const useNovelStore = defineStore('novel', {
       return loc.id
     },
 
-    placePerson(personId: string, x: number, y: number): void {
+    /** 把人物库中的人物放到事件线画布上：生成一个独立人物副本 */
+    addBlock(personId: string, x: number, y: number, select = true, focusName = false): string {
       const c = this.content
       const person = c?.persons.find((p) => p.id === personId)
-      if (!c || !person) return
+      if (!c || !person) return ''
+      const block: PersonBlock = { id: uid('pb'), personId, x: Math.round(x), y: Math.round(y) }
       this.transact(() => {
-        person.eventLine = { x, y }
-        this.selection = { kind: 'person', id: person.id }
+        c.blocks.push(block)
+        if (select) {
+          this.selection = { kind: 'block', id: block.id }
+          this.libraryTab = 'person'
+          if (focusName) this.focusNameNonce += 1
+        }
+      })
+      return block.id
+    },
+
+    moveBlock(blockId: string, x: number, y: number): void {
+      const block = this.content?.blocks.find((b) => b.id === blockId)
+      if (!block) return
+      const nx = Math.round(x)
+      const ny = Math.round(y)
+      if (block.x === nx && block.y === ny) return
+      this.transact(() => {
+        block.x = nx
+        block.y = ny
       })
     },
 
-    /** 从人物库把人物拖到画布：已有独立块则移到新位置 */
-    placeOrMovePerson(personId: string, x: number, y: number): void {
-      this.placePerson(personId, x, y)
+    removeBlock(blockId: string): void {
+      const c = this.content
+      if (!c) return
+      if (!c.blocks.some((b) => b.id === blockId)) return
+      this.transact(() => {
+        c.blocks = c.blocks.filter((b) => b.id !== blockId)
+        if (this.selection?.kind === 'block' && this.selection.id === blockId) this.selection = null
+      })
     },
 
     addParticipant(eventId: string, personId: string): boolean {
@@ -447,7 +485,7 @@ export const useNovelStore = defineStore('novel', {
       if (ev.participants.some((p) => p.personId === personId)) return false
       const newId = uid('pt')
       this.transact(() => {
-        ev.participants.push({ id: newId, personId, note: '' })
+        ev.participants.push({ id: newId, personId, note: '', dx: 0, dy: 0 })
         ensureEventFits(ev)
         this.selection = { kind: 'participant', eventId, id: newId }
         this.libraryTab = 'person'
@@ -455,25 +493,77 @@ export const useNovelStore = defineStore('novel', {
       return true
     },
 
-    /** 把画布上独立人物块拖进事件：移除独立块，加入副本 */
-    absorbStandalonePerson(eventId: string, personId: string): boolean {
+    /** 把画布独立人物副本拖进事件：副本变成事件内人物副本；事件已含同一人物时返回 false */
+    moveBlockToEvent(blockId: string, eventId: string): boolean {
       const c = this.content
-      const person = c?.persons.find((p) => p.id === personId)
+      const block = c?.blocks.find((b) => b.id === blockId)
       const ev = c?.events.find((e) => e.id === eventId)
-      if (!c || !person || !ev) return false
-      const exists = ev.participants.some((p) => p.personId === personId)
-      if (exists && !person.eventLine) return false
+      if (!c || !block || !ev) return false
+      if (ev.participants.some((p) => p.personId === block.personId)) return false
+      const newId = uid('pt')
       this.transact(() => {
-        if (!exists) {
-          const newId = uid('pt')
-          ev.participants.push({ id: newId, personId, note: '' })
-          this.selection = { kind: 'participant', eventId, id: newId }
-        }
-        person.eventLine = null
+        c.blocks = c.blocks.filter((b) => b.id !== blockId)
+        ev.participants.push({ id: newId, personId: block.personId, note: '', dx: 0, dy: 0 })
         ensureEventFits(ev)
+        this.selection = { kind: 'participant', eventId, id: newId }
         this.libraryTab = 'person'
       })
-      return !exists
+      return true
+    },
+
+    /** 把事件内的人物副本拖出事件：变成画布上的独立人物副本 */
+    detachParticipantToBlock(eventId: string, participantId: string, x: number, y: number): string {
+      const c = this.content
+      const ev = c?.events.find((e) => e.id === eventId)
+      const pt = ev?.participants.find((p) => p.id === participantId)
+      if (!c || !ev || !pt) return ''
+      const block: PersonBlock = {
+        id: uid('pb'),
+        personId: pt.personId,
+        x: Math.round(x),
+        y: Math.round(y),
+      }
+      this.transact(() => {
+        ev.participants = ev.participants.filter((p) => p.id !== participantId)
+        c.blocks.push(block)
+        this.selection = { kind: 'block', id: block.id }
+        this.libraryTab = 'person'
+      })
+      return block.id
+    },
+
+    /** 把事件内的人物副本拖进另一个事件；目标事件已有同一人物时返回 false */
+    moveParticipantToEvent(fromEventId: string, participantId: string, toEventId: string): boolean {
+      const c = this.content
+      if (!c || fromEventId === toEventId) return false
+      const from = c.events.find((e) => e.id === fromEventId)
+      const to = c.events.find((e) => e.id === toEventId)
+      const pt = from?.participants.find((p) => p.id === participantId)
+      if (!from || !to || !pt) return false
+      if (to.participants.some((p) => p.personId === pt.personId)) return false
+      const newId = uid('pt')
+      this.transact(() => {
+        from.participants = from.participants.filter((p) => p.id !== participantId)
+        to.participants.push({ id: newId, personId: pt.personId, note: pt.note, dx: 0, dy: 0 })
+        ensureEventFits(to)
+        this.selection = { kind: 'participant', eventId: to.id, id: newId }
+        this.libraryTab = 'person'
+      })
+      return true
+    },
+
+    /** 调整事件内人物副本的偏移（在事件框内拖动） */
+    moveParticipant(eventId: string, participantId: string, dx: number, dy: number): void {
+      const ev = this.content?.events.find((e) => e.id === eventId)
+      const pt = ev?.participants.find((p) => p.id === participantId)
+      if (!ev || !pt) return
+      const nx = Math.round(dx)
+      const ny = Math.round(dy)
+      if (pt.dx === nx && pt.dy === ny) return
+      this.transact(() => {
+        pt.dx = nx
+        pt.dy = ny
+      })
     },
 
     removeParticipant(eventId: string, participantId: string): void {
@@ -499,7 +589,18 @@ export const useNovelStore = defineStore('novel', {
       let data: ClipboardData | null = null
       if (s.kind === 'person') {
         const p = c.persons.find((x) => x.id === s.id)
-        if (p) data = { kind: 'person', item: deepClone(p), sourceNovelId: novel.id }
+        if (p) data = { kind: 'person', item: deepClone(p), blockPos: null, sourceNovelId: novel.id }
+      } else if (s.kind === 'block') {
+        const b = (c.blocks ?? []).find((x) => x.id === s.id)
+        const p = b ? c.persons.find((x) => x.id === b.personId) : null
+        if (b && p) {
+          data = {
+            kind: 'person',
+            item: deepClone(p),
+            blockPos: { x: b.x, y: b.y },
+            sourceNovelId: novel.id,
+          }
+        }
       } else if (s.kind === 'event') {
         const ev = c.events.find((x) => x.id === s.id)
         if (ev) data = { kind: 'event', item: deepClone(ev), sourceNovelId: novel.id }
@@ -515,7 +616,10 @@ export const useNovelStore = defineStore('novel', {
         return false
       }
       this.clipboard = data
-      const label = { person: '人物', event: '事件', location: '地点', timePoint: '时间点' }[data.kind]
+      const label =
+        s.kind === 'block'
+          ? '人物副本'
+          : { person: '人物', event: '事件', location: '地点', timePoint: '时间点' }[data.kind]
       this.toast(`已复制${label}「${data.item.name}」`)
       return true
     },
@@ -532,8 +636,9 @@ export const useNovelStore = defineStore('novel', {
       }
       if (clip.kind === 'person') {
         const src = clip.item
-        let eventLine: { x: number; y: number } | null = null
-        if (src.eventLine) {
+        const blockPos = clip.blockPos
+        let blockSpot: { x: number; y: number } | null = null
+        if (blockPos) {
           const occupied = [
             ...c.events.map((e) => ({
               x: e.eventLine.x,
@@ -541,18 +646,16 @@ export const useNovelStore = defineStore('novel', {
               width: e.eventLine.width,
               height: e.eventLine.height,
             })),
-            ...c.persons
-              .filter((p) => p.eventLine)
-              .map((p) => ({
-                x: p.eventLine!.x,
-                y: p.eventLine!.y,
-                width: PERSON_BLOCK_W,
-                height: PERSON_BLOCK_H,
-              })),
+            ...(c.blocks ?? []).map((b) => ({
+              x: b.x,
+              y: b.y,
+              width: PERSON_BLOCK_W,
+              height: PERSON_BLOCK_H,
+            })),
           ]
-          eventLine = findFreeSpot(
-            src.eventLine.x + PERSON_BLOCK_W + PLACE_GAP,
-            src.eventLine.y,
+          blockSpot = findFreeSpot(
+            blockPos.x + PERSON_BLOCK_W + PLACE_GAP,
+            blockPos.y,
             PERSON_BLOCK_W,
             PERSON_BLOCK_H,
             occupied,
@@ -562,12 +665,22 @@ export const useNovelStore = defineStore('novel', {
           ...deepClone(src),
           id: uid('per'),
           name: uniqueName(`${src.name} 副本`, c.persons.map((p) => p.name)),
-          eventLine,
           chartY: null,
         }
         this.transact(() => {
           c.persons.push(person)
-          this.selection = { kind: 'person', id: person.id }
+          if (blockSpot) {
+            const block: PersonBlock = {
+              id: uid('pb'),
+              personId: person.id,
+              x: blockSpot.x,
+              y: blockSpot.y,
+            }
+            c.blocks.push(block)
+            this.selection = { kind: 'block', id: block.id }
+          } else {
+            this.selection = { kind: 'person', id: person.id }
+          }
           this.libraryTab = 'person'
         })
         this.toast(`已粘贴人物「${person.name}」`)
@@ -606,14 +719,12 @@ export const useNovelStore = defineStore('novel', {
             width: e.eventLine.width,
             height: e.eventLine.height,
           })),
-          ...c.persons
-            .filter((p) => p.eventLine)
-            .map((p) => ({
-              x: p.eventLine!.x,
-              y: p.eventLine!.y,
-              width: PERSON_BLOCK_W,
-              height: PERSON_BLOCK_H,
-            })),
+          ...(c.blocks ?? []).map((b) => ({
+            x: b.x,
+            y: b.y,
+            width: PERSON_BLOCK_W,
+            height: PERSON_BLOCK_H,
+          })),
         ]
         const spot = findFreeSpot(
           src.eventLine.x + src.eventLine.width + PLACE_GAP,
@@ -691,11 +802,14 @@ export const useNovelStore = defineStore('novel', {
       if (s.kind === 'person') {
         this.transact(() => {
           c.persons = c.persons.filter((p) => p.id !== s.id)
+          c.blocks = (c.blocks ?? []).filter((b) => b.personId !== s.id)
           for (const ev of c.events) {
             ev.participants = ev.participants.filter((p) => p.personId !== s.id)
           }
           this.selection = null
         })
+      } else if (s.kind === 'block') {
+        this.removeBlock(s.id)
       } else if (s.kind === 'event') {
         this.transact(() => {
           c.events = c.events.filter((e) => e.id !== s.id)

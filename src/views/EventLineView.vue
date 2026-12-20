@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useNovelStore } from '../store'
-import type { EventItem, LocationItem, Participant, PersonItem, Selection } from '../types'
+import type { EventItem, LocationItem, Participant, PersonBlock, PersonItem, Selection } from '../types'
 import { clamp, initialOf, rgba } from '../lib/utils'
 import { EVENT_MIN_W, eventMinHeight } from '../lib/geometry'
+import { PERSON_BLOCK_H, PERSON_BLOCK_W } from '../lib/placement'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
 
 const store = useNovelStore()
@@ -15,7 +16,22 @@ const panY = ref(0)
 
 const content = computed(() => store.content)
 const events = computed(() => content.value?.events ?? [])
-const standalonePersons = computed(() => (content.value?.persons ?? []).filter((p) => p.eventLine))
+
+interface BlockView {
+  block: PersonBlock
+  person: PersonItem
+}
+const blockViews = computed<BlockView[]>(() => {
+  const c = content.value
+  if (!c) return []
+  const map = new Map(c.persons.map((p) => [p.id, p]))
+  const out: BlockView[] = []
+  for (const block of c.blocks ?? []) {
+    const person = map.get(block.personId)
+    if (person) out.push({ block, person })
+  }
+  return out
+})
 
 const worldStyle = computed(() => ({
   transform: `translate(${panX.value}px, ${panY.value}px) scale(${zoom.value})`,
@@ -39,7 +55,7 @@ function timeName(id: string | null): string {
   return store.resolvedTimePoints.find((t) => t.id === id)?.name ?? ''
 }
 
-function isSel(kind: 'event' | 'person' | 'location' | 'link', id: string): boolean {
+function isSel(kind: 'event' | 'person' | 'block' | 'location' | 'link', id: string): boolean {
   const s = store.selection
   return Boolean(s && s.kind === kind && s.id === id)
 }
@@ -58,10 +74,6 @@ function eventStyle(ev: EventItem): Record<string, string> {
     '--ev-color': ev.color,
     '--ev-color-soft': rgba(ev.color, 0.16),
   }
-}
-
-function pointStyle(pos: { x: number; y: number }): Record<string, string> {
-  return { left: `${pos.x}px`, top: `${pos.y}px` }
 }
 
 /* ---------------- 因果连线（接出点 → 接入点） ---------------- */
@@ -231,11 +243,11 @@ function onCanvasContext(e: MouseEvent): void {
   }
 }
 
-function onElementContext(e: MouseEvent, kind: 'event' | 'person' | 'location', id: string): void {
+function onElementContext(e: MouseEvent, kind: 'event' | 'location', id: string): void {
   e.preventDefault()
   e.stopPropagation()
   store.select({ kind, id } as Selection)
-  const labels = { event: '删除事件', person: '删除人物', location: '删除地点' }
+  const labels = { event: '删除事件', location: '删除地点' }
   menu.value = {
     x: e.clientX,
     y: e.clientY,
@@ -292,7 +304,7 @@ interface BaseDrag {
 }
 interface MoveDrag extends BaseDrag {
   mode: 'move'
-  kind: 'event' | 'person' | 'location'
+  kind: 'event' | 'location'
   id: string
   origX: number
   origY: number
@@ -341,27 +353,138 @@ function onResizeDown(e: PointerEvent, ev: EventItem): void {
   }
 }
 
-function onPersonDown(e: PointerEvent, person: PersonItem): void {
-  if (e.button !== 0 || !person.eventLine) return
+interface BlockDragState {
+  id: string
+  personId: string
+  startX: number
+  startY: number
+  origX: number
+  origY: number
+  dx: number
+  dy: number
+  moved: boolean
+  targetEventId: string | null
+}
+const blockDrag = ref<BlockDragState | null>(null)
+
+function blockStyle(block: PersonBlock): Record<string, string> {
+  const d = blockDrag.value
+  if (d && d.id === block.id) {
+    return { left: `${block.x + d.dx}px`, top: `${block.y + d.dy}px` }
+  }
+  return { left: `${block.x}px`, top: `${block.y}px` }
+}
+
+function onBlockDown(e: PointerEvent, block: PersonBlock): void {
+  if (e.button !== 0) return
   e.stopPropagation()
-  store.select({ kind: 'person', id: person.id })
-  elemDrag = {
-    mode: 'move',
-    kind: 'person',
-    id: person.id,
+  store.select({ kind: 'block', id: block.id })
+  blockDrag.value = {
+    id: block.id,
+    personId: block.personId,
     startX: e.clientX,
     startY: e.clientY,
-    origX: person.eventLine.x,
-    origY: person.eventLine.y,
+    origX: block.x,
+    origY: block.y,
+    dx: 0,
+    dy: 0,
     moved: false,
-    txnStarted: false,
+    targetEventId: null,
   }
 }
+
+function onBlockContext(e: MouseEvent, block: PersonBlock): void {
+  e.preventDefault()
+  e.stopPropagation()
+  store.select({ kind: 'block', id: block.id })
+  menu.value = {
+    x: e.clientX,
+    y: e.clientY,
+    items: [{ label: '删除人物副本', danger: true, onClick: () => store.removeBlock(block.id) }],
+  }
+}
+
+interface PtDragState {
+  eventId: string
+  ptId: string
+  personId: string
+  startX: number
+  startY: number
+  origDx: number
+  origDy: number
+  dx: number
+  dy: number
+  moved: boolean
+  outside: boolean
+  targetEventId: string | null
+  clientX: number
+  clientY: number
+  worldX: number
+  worldY: number
+}
+const ptDrag = ref<PtDragState | null>(null)
 
 function onParticipantDown(e: PointerEvent, ev: EventItem, pt: Participant): void {
   if (e.button !== 0) return
   e.stopPropagation()
   store.select({ kind: 'participant', eventId: ev.id, id: pt.id })
+  const pos = toWorld(e.clientX, e.clientY)
+  ptDrag.value = {
+    eventId: ev.id,
+    ptId: pt.id,
+    personId: pt.personId,
+    startX: e.clientX,
+    startY: e.clientY,
+    origDx: pt.dx,
+    origDy: pt.dy,
+    dx: pt.dx,
+    dy: pt.dy,
+    moved: false,
+    outside: false,
+    targetEventId: null,
+    clientX: e.clientX,
+    clientY: e.clientY,
+    worldX: pos?.x ?? 0,
+    worldY: pos?.y ?? 0,
+  }
+}
+
+const CHIP_W = 58
+const CHIP_H = 64
+
+function chipStyle(pt: Participant): Record<string, string> {
+  const pd = ptDrag.value
+  const live = Boolean(pd && pd.ptId === pt.id && pd.moved)
+  const dx = live ? pd!.dx : pt.dx
+  const dy = live ? pd!.dy : pt.dy
+  const style: Record<string, string> = {}
+  if (dx || dy) style.transform = `translate(${dx}px, ${dy}px)`
+  if (live && pd!.outside) style.opacity = '0.25'
+  return style
+}
+
+const ptGhost = computed<{ person: PersonItem; left: number; top: number } | null>(() => {
+  const pd = ptDrag.value
+  if (!pd || !pd.moved || !pd.outside) return null
+  const person = personById(pd.personId)
+  if (!person) return null
+  return { person, left: pd.worldX - CHIP_W / 2, top: pd.worldY - CHIP_H / 2 }
+})
+
+function eventScreenRect(
+  ev: EventItem,
+): { left: number; top: number; right: number; bottom: number } | null {
+  const root = rootEl.value?.getBoundingClientRect()
+  if (!root) return null
+  const z = zoom.value
+  const left = root.left + panX.value + ev.eventLine.x * z
+  const top = root.top + panY.value + ev.eventLine.y * z
+  return {
+    left,
+    top,
+    right: left + ev.eventLine.width * z,
+    bottom: top + ev.eventLine.height * z,
+  }
 }
 
 function onPointerMove(e: PointerEvent): void {
@@ -384,6 +507,54 @@ function onPointerMove(e: PointerEvent): void {
     panY.value = panState.origY + dy
     return
   }
+  const pd = ptDrag.value
+  if (pd) {
+    const dx = e.clientX - pd.startX
+    const dy = e.clientY - pd.startY
+    if (!pd.moved) {
+      if (Math.hypot(dx, dy) < 3) return
+      pd.moved = true
+    }
+    const pos = toWorld(e.clientX, e.clientY)
+    if (pos) {
+      pd.worldX = pos.x
+      pd.worldY = pos.y
+    }
+    pd.clientX = e.clientX
+    pd.clientY = e.clientY
+    pd.dx = pd.origDx + dx / zoom.value
+    pd.dy = pd.origDy + dy / zoom.value
+    const ev = content.value?.events.find((x) => x.id === pd.eventId)
+    if (ev) {
+      const r = eventScreenRect(ev)
+      pd.outside = Boolean(
+        r && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom),
+      )
+    }
+    if (pd.outside) {
+      const hit = eventAtWorld(pd.worldX, pd.worldY, pd.eventId)
+      pd.targetEventId = hit ? hit.id : null
+    } else {
+      pd.targetEventId = null
+    }
+    return
+  }
+  const bd = blockDrag.value
+  if (bd) {
+    const dx = e.clientX - bd.startX
+    const dy = e.clientY - bd.startY
+    if (!bd.moved) {
+      if (Math.hypot(dx, dy) < 3) return
+      bd.moved = true
+    }
+    bd.dx = dx / zoom.value
+    bd.dy = dy / zoom.value
+    const cx = bd.origX + bd.dx + PERSON_BLOCK_W / 2
+    const cy = bd.origY + bd.dy + PERSON_BLOCK_H / 2
+    const hit = eventAtWorld(cx, cy, '')
+    bd.targetEventId = hit ? hit.id : null
+    return
+  }
   const drag = elemDrag
   if (!drag) return
   const dx = e.clientX - drag.startX
@@ -403,12 +574,6 @@ function onPointerMove(e: PointerEvent): void {
       if (ev) {
         ev.eventLine.x = drag.origX + dx / z
         ev.eventLine.y = drag.origY + dy / z
-      }
-    } else if (drag.kind === 'person') {
-      const p = content.value?.persons.find((x) => x.id === drag.id)
-      if (p?.eventLine) {
-        p.eventLine.x = drag.origX + dx / z
-        p.eventLine.y = drag.origY + dy / z
       }
     } else {
       const l = content.value?.locations.find((x) => x.id === drag.id)
@@ -438,6 +603,36 @@ function onPointerUp(): void {
       if (store.addEventLink(fromId, toId)) store.toast('已连接因果线')
       else store.toast('这两个事件之间已经有同向的因果线了')
     }
+    return
+  }
+  const pd = ptDrag.value
+  if (pd) {
+    ptDrag.value = null
+    if (!pd.moved) return
+    if (!pd.outside) {
+      store.moveParticipant(pd.eventId, pd.ptId, pd.dx, pd.dy)
+    } else if (pd.targetEventId) {
+      if (!store.moveParticipantToEvent(pd.eventId, pd.ptId, pd.targetEventId)) {
+        store.toast('目标事件里已经有这个人物了')
+      }
+    } else {
+      store.detachParticipantToBlock(pd.eventId, pd.ptId, pd.worldX - CHIP_W / 2, pd.worldY - CHIP_H / 2)
+    }
+    return
+  }
+  const bd = blockDrag.value
+  if (bd) {
+    blockDrag.value = null
+    if (!bd.moved) return
+    let landed = false
+    if (bd.targetEventId) {
+      if (store.moveBlockToEvent(bd.id, bd.targetEventId)) {
+        landed = true
+      } else {
+        store.toast('这个事件里已经有这个人物了')
+      }
+    }
+    if (!landed) store.moveBlock(bd.id, bd.origX + bd.dx, bd.origY + bd.dy)
     return
   }
   if (panState) {
@@ -477,7 +672,7 @@ function onCanvasDrop(e: DragEvent): void {
   e.preventDefault()
   const pos = toWorld(e.clientX, e.clientY)
   if (!pos) return
-  store.placeOrMovePerson(pid, pos.x - 44, pos.y - 34)
+  store.addBlock(pid, pos.x - PERSON_BLOCK_W / 2, pos.y - PERSON_BLOCK_H / 2)
 }
 
 function onEventDragOver(e: DragEvent, ev: EventItem): void {
@@ -502,11 +697,7 @@ function onEventDrop(e: DragEvent, ev: EventItem): void {
   if (!pid) return
   const person = personById(pid)
   if (!person) return
-  const existed = ev.participants.some((p) => p.personId === pid)
-  if (person.eventLine) {
-    store.absorbStandalonePerson(ev.id, pid)
-    if (existed) store.toast('这个人物已在该事件中，已收起独立人物块')
-  } else if (!store.addParticipant(ev.id, pid)) {
+  if (!store.addParticipant(ev.id, pid)) {
     store.toast('这个人物已经在该事件中了')
   }
 }
@@ -525,6 +716,8 @@ onUnmounted(() => {
   elemDrag = null
   panState = null
   linkDrag.value = null
+  ptDrag.value = null
+  blockDrag.value = null
 })
 </script>
 
@@ -578,21 +771,21 @@ onUnmounted(() => {
         </g>
       </svg>
 
-      <!-- 独立人物 -->
+      <!-- 独立人物副本 -->
       <div
-        v-for="person in standalonePersons"
-        :key="person.id"
+        v-for="bv in blockViews"
+        :key="bv.block.id"
         class="canvas-person"
-        :class="{ selected: isSel('person', person.id) }"
-        :style="pointStyle(person.eventLine!)"
-        @pointerdown="onPersonDown($event, person)"
-        @contextmenu="onElementContext($event, 'person', person.id)"
+        :class="{ selected: isSel('block', bv.block.id), dragging: blockDrag?.id === bv.block.id && blockDrag?.moved }"
+        :style="blockStyle(bv.block)"
+        @pointerdown="onBlockDown($event, bv.block)"
+        @contextmenu="onBlockContext($event, bv.block)"
       >
-        <span class="person-avatar" :style="{ background: person.color }">
-          <img v-if="person.avatar" :src="person.avatar" alt="" draggable="false" />
-          <template v-else>{{ initialOf(person.name) }}</template>
+        <span class="person-avatar" :style="{ background: bv.person.color }">
+          <img v-if="bv.person.avatar" :src="bv.person.avatar" alt="" draggable="false" />
+          <template v-else>{{ initialOf(bv.person.name) }}</template>
         </span>
-        <span class="person-name">{{ person.name }}</span>
+        <span class="person-name">{{ bv.person.name }}</span>
       </div>
 
       <!-- 事件容器 -->
@@ -602,7 +795,10 @@ onUnmounted(() => {
         class="canvas-event"
         :class="{
           selected: isSel('event', ev.id),
-          'drop-target': dragOverEventId === ev.id,
+          'drop-target':
+            dragOverEventId === ev.id ||
+            blockDrag?.targetEventId === ev.id ||
+            ptDrag?.targetEventId === ev.id,
           'has-bg': Boolean(ev.bgImage),
           'link-target': linkDrag?.targetId === ev.id,
         }"
@@ -626,7 +822,11 @@ onUnmounted(() => {
               v-for="pt in ev.participants"
               :key="pt.id"
               class="ev-chip"
-              :class="{ selected: isPartSel(ev.id, pt.id) }"
+              :class="{
+                selected: isPartSel(ev.id, pt.id),
+                dragging: ptDrag?.ptId === pt.id && ptDrag?.moved,
+              }"
+              :style="chipStyle(pt)"
               :title="personById(pt.personId)?.name ?? '未知人物'"
               @pointerdown="onParticipantDown($event, ev, pt)"
             >
@@ -662,13 +862,26 @@ onUnmounted(() => {
         <div class="ev-resize" title="拖动调整大小" @pointerdown="onResizeDown($event, ev)"></div>
       </div>
 
+      <!-- 从事件中拖出的人物副本 -->
+      <div
+        v-if="ptGhost"
+        class="ev-chip pt-ghost"
+        :style="{ left: `${ptGhost.left}px`, top: `${ptGhost.top}px` }"
+      >
+        <span class="ev-chip-avatar" :style="{ background: ptGhost.person.color }">
+          <img v-if="ptGhost.person.avatar" :src="ptGhost.person.avatar" alt="" draggable="false" />
+          <template v-else>{{ initialOf(ptGhost.person.name) }}</template>
+        </span>
+        <span class="ev-chip-name">{{ ptGhost.person.name }}</span>
+      </div>
+
       <!-- 正在拖出的连线 -->
       <svg v-if="linkDrag" class="ev-link-temp" width="1" height="1" aria-hidden="true">
         <path :d="tempLinkPath" class="ev-link-temp-path" marker-end="url(#wv-arrow-temp)" />
       </svg>
     </div>
 
-    <div v-if="!events.length && !standalonePersons.length" class="view-empty canvas-ui">
+    <div v-if="!events.length && !blockViews.length" class="view-empty canvas-ui">
       <h3>事件线</h3>
       <p>右键空白处新建事件或人物；把左侧人物拖到事件里，事件会膨胀把人物包住；拖事件两侧的圆点可连接因果线；选中元素后 Ctrl+C 复制、Ctrl+V 粘贴。</p>
     </div>

@@ -13,9 +13,13 @@ async function onDelete(): Promise<void> {
   const p = person.value
   if (!p) return
   const used = store.content?.events.filter((e) => e.participants.some((x) => x.personId === p.id)).length ?? 0
+  const blocks = store.content?.blocks.filter((b) => b.personId === p.id).length ?? 0
+  const copies: string[] = []
+  if (used > 0) copies.push(`${used} 个事件里的副本`)
+  if (blocks > 0) copies.push(`${blocks} 个画布副本`)
   const message =
-    used > 0
-      ? `确定删除人物「${p.name}」吗？该人物还在 ${used} 个事件中有副本，会一并移除。`
+    copies.length > 0
+      ? `确定删除人物「${p.name}」吗？该人物还有${copies.join('、')}，会一并移除。`
       : `确定删除人物「${p.name}」吗？`
   const ok = await askConfirm('删除人物', message, { confirmText: '删除' })
   if (ok) store.deleteSelected()

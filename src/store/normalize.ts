@@ -6,6 +6,7 @@ import type {
   Novel,
   NovelContent,
   Participant,
+  PersonBlock,
   PersonItem,
   TimePoint,
 } from '../types'
@@ -37,6 +38,7 @@ function asFiniteOrNull(v: unknown): number | null {
 export function emptyContent(): NovelContent {
   return {
     persons: [],
+    blocks: [],
     events: [],
     locations: [],
     timePoints: [],
@@ -57,10 +59,6 @@ function normalizeLink(raw: any): EventLink | null {
 }
 
 function normalizePerson(raw: any, index: number): PersonItem {
-  const eventLine =
-    raw && raw.eventLine && Number.isFinite(raw.eventLine.x) && Number.isFinite(raw.eventLine.y)
-      ? { x: raw.eventLine.x, y: raw.eventLine.y }
-      : null
   return {
     id: asString(raw?.id) || uid('per'),
     name: asString(raw?.name, '未命名人物'),
@@ -70,7 +68,6 @@ function normalizePerson(raw: any, index: number): PersonItem {
     description: asString(raw?.description),
     color: asString(raw?.color) || nextPersonColor([]) || ['#3f7f9e', '#c57a5c', '#58927a'][index % 3],
     avatar: asImageDataUrl(raw?.avatar),
-    eventLine,
     chartY: asFiniteOrNull(raw?.chartY),
   }
 }
@@ -80,6 +77,8 @@ function normalizeParticipant(raw: any): Participant {
     id: asString(raw?.id) || uid('pt'),
     personId: asString(raw?.personId),
     note: asString(raw?.note),
+    dx: asFinite(raw?.dx, 0),
+    dy: asFinite(raw?.dy, 0),
   }
 }
 
@@ -136,6 +135,33 @@ function normalizeTimePoint(raw: any): TimePoint {
 
 export function normalizeContent(raw: any): NovelContent {
   const persons: PersonItem[] = Array.isArray(raw?.persons) ? raw.persons.map(normalizePerson) : []
+  const personIds = new Set(persons.map((p) => p.id))
+  const blocks: PersonBlock[] = []
+  const seenBlockIds = new Set<string>()
+  if (Array.isArray(raw?.blocks)) {
+    for (const r of raw.blocks) {
+      const personId = asString(r?.personId)
+      if (!personIds.has(personId)) continue
+      if (!Number.isFinite(r?.x) || !Number.isFinite(r?.y)) continue
+      let id = asString(r?.id) || uid('pb')
+      if (seenBlockIds.has(id)) id = uid('pb')
+      seenBlockIds.add(id)
+      blocks.push({ id, personId, x: r.x, y: r.y })
+    }
+  }
+  // 兼容旧数据：旧版把画布独立人物位置存在 person.eventLine 上，迁移为独立副本
+  if (Array.isArray(raw?.persons)) {
+    raw.persons.forEach((rp: any, i: number) => {
+      const pos = rp?.eventLine
+      if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return
+      const personId = persons[i]?.id
+      if (!personId || blocks.some((b) => b.personId === personId)) return
+      let id = uid('pb')
+      while (seenBlockIds.has(id)) id = uid('pb')
+      seenBlockIds.add(id)
+      blocks.push({ id, personId, x: pos.x, y: pos.y })
+    })
+  }
   const events: EventItem[] = Array.isArray(raw?.events) ? raw.events.map(normalizeEvent) : []
   const locations: LocationItem[] = Array.isArray(raw?.locations) ? raw.locations.map(normalizeLocation) : []
   const timePoints: TimePoint[] = Array.isArray(raw?.timePoints) ? raw.timePoints.map(normalizeTimePoint) : []
@@ -145,7 +171,6 @@ export function normalizeContent(raw: any): NovelContent {
       : [...DEFAULT_ROLES]
   if (!roles.length) roles.push(...DEFAULT_ROLES)
 
-  const personIds = new Set(persons.map((p) => p.id))
   const locationIds = new Set(locations.map((l) => l.id))
   const timeIds = new Set(timePoints.map((t) => t.id))
   for (const ev of events) {
@@ -171,7 +196,7 @@ export function normalizeContent(raw: any): NovelContent {
       links.push(link)
     }
   }
-  return { persons, events, locations, timePoints: sortTimePoints(timePoints), roles, links }
+  return { persons, blocks, events, locations, timePoints: sortTimePoints(timePoints), roles, links }
 }
 
 function normalizeMapImage(raw: any): MapImage | null {

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useNovelStore } from '../store'
 import InspectorPerson from './InspectorPerson.vue'
+import InspectorBlock from './InspectorBlock.vue'
 import InspectorEvent from './InspectorEvent.vue'
 import InspectorLocation from './InspectorLocation.vue'
 import InspectorParticipant from './InspectorParticipant.vue'
@@ -15,6 +16,7 @@ const content = computed(() => store.content)
 const panelComp = computed(() => {
   const kind = sel.value?.kind
   if (kind === 'person') return InspectorPerson
+  if (kind === 'block') return InspectorBlock
   if (kind === 'event') return InspectorEvent
   if (kind === 'location') return InspectorLocation
   if (kind === 'participant') return InspectorParticipant

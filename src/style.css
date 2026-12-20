@@ -1314,9 +1314,7 @@ select.input {
 /* 事件主题色：仅在没有底图时作用于事件框本身 */
 .canvas-event:not(.has-bg) {
   border-color: var(--ev-color, var(--border-strong));
-  background:
-    linear-gradient(158deg, var(--ev-color-soft, transparent), transparent 72%),
-    var(--bg-panel);
+  background: color-mix(in srgb, var(--ev-color, var(--bg-panel)) 14%, var(--bg-panel));
 }
 
 .canvas-event.drop-target {
@@ -1407,9 +1405,30 @@ select.input {
   border: 1px solid transparent;
   border-radius: 9px;
   background: var(--bg-elev);
-  cursor: pointer;
+  cursor: grab;
   pointer-events: auto;
   transition: border-color 0.12s, background 0.12s;
+}
+
+.ev-chip.dragging {
+  cursor: grabbing;
+  z-index: 3;
+  box-shadow: var(--shadow-md);
+}
+
+.ev-chip.pt-ghost {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  background: var(--bg-panel);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+
+.canvas-person.dragging {
+  cursor: grabbing;
+  z-index: 8;
+  box-shadow: var(--shadow-md);
 }
 
 .ev-chip:hover {
