@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import type {
+  ClipboardData,
   EventItem,
   EventLink,
   ExportBundle,
@@ -15,7 +16,7 @@ import type {
   ToastItem,
   ViewMode,
 } from '../types'
-import { uid, uniqueName, nextPersonColor } from '../lib/utils'
+import { uid, uniqueName, nextPersonColor, deepClone } from '../lib/utils'
 import { resolveTimePoints, sortTimePoints } from '../lib/time'
 import {
   EVENT_MIN_W,
@@ -55,6 +56,7 @@ export const useNovelStore = defineStore('novel', {
     sidebarWidth: 268,
     inspectorCollapsed: false,
     focusNameNonce: 0,
+    clipboard: null as ClipboardData | null,
 
     toasts: [] as ToastItem[],
     storageError: '',
@@ -482,6 +484,144 @@ export const useNovelStore = defineStore('novel', {
           this.selection = { kind: 'event', id: eventId }
         }
       })
+    },
+
+    /* ---------------- 复制 / 粘贴 ---------------- */
+
+    /** 复制当前选中的元素；返回是否真的复制了内容 */
+    copySelected(): boolean {
+      const c = this.content
+      const s = this.selection
+      const novel = this.currentNovel
+      if (!c || !s || !novel) return false
+      let data: ClipboardData | null = null
+      if (s.kind === 'person') {
+        const p = c.persons.find((x) => x.id === s.id)
+        if (p) data = { kind: 'person', item: deepClone(p), sourceNovelId: novel.id }
+      } else if (s.kind === 'event') {
+        const ev = c.events.find((x) => x.id === s.id)
+        if (ev) data = { kind: 'event', item: deepClone(ev), sourceNovelId: novel.id }
+      } else if (s.kind === 'location') {
+        const loc = c.locations.find((x) => x.id === s.id)
+        if (loc) data = { kind: 'location', item: deepClone(loc), sourceNovelId: novel.id }
+      } else if (s.kind === 'timePoint') {
+        const tp = c.timePoints.find((x) => x.id === s.id)
+        if (tp) data = { kind: 'timePoint', item: deepClone(tp), sourceNovelId: novel.id }
+      }
+      if (!data) {
+        this.toast('先选中人物、事件、地点或时间点，再按 Ctrl+C 复制')
+        return false
+      }
+      this.clipboard = data
+      const label = { person: '人物', event: '事件', location: '地点', timePoint: '时间点' }[data.kind]
+      this.toast(`已复制${label}「${data.item.name}」`)
+      return true
+    },
+
+    /** 把剪贴板里的元素复制一份到当前小说，并选中新副本 */
+    pasteClipboard(): void {
+      const c = this.content
+      const novel = this.currentNovel
+      if (!c || !novel) return
+      const clip = this.clipboard
+      if (!clip) {
+        this.toast('剪贴板为空：先选中元素按 Ctrl+C 复制')
+        return
+      }
+      const offset = 32
+
+      if (clip.kind === 'person') {
+        const src = clip.item
+        const person: PersonItem = {
+          ...deepClone(src),
+          id: uid('per'),
+          name: uniqueName(`${src.name} 副本`, c.persons.map((p) => p.name)),
+          eventLine: src.eventLine ? { x: src.eventLine.x + offset, y: src.eventLine.y + offset } : null,
+          chartY: null,
+        }
+        this.transact(() => {
+          c.persons.push(person)
+          this.selection = { kind: 'person', id: person.id }
+          this.libraryTab = 'person'
+        })
+        this.toast(`已粘贴人物「${person.name}」`)
+        return
+      }
+
+      if (clip.kind === 'event') {
+        const src = clip.item
+        const dropped: string[] = []
+        const participants = src.participants.filter((p) => c.persons.some((pp) => pp.id === p.personId))
+        if (participants.length < src.participants.length) dropped.push('人物')
+        let timePointId = src.timePointId
+        if (timePointId && !c.timePoints.some((t) => t.id === timePointId)) {
+          timePointId = null
+          dropped.push('时间点')
+        }
+        let locationId = src.locationId
+        if (locationId && !c.locations.some((l) => l.id === locationId)) {
+          locationId = null
+          dropped.push('地点')
+        }
+        const ev: EventItem = {
+          ...deepClone(src),
+          id: uid('ev'),
+          name: uniqueName(`${src.name} 副本`, c.events.map((e) => e.name)),
+          timePointId,
+          locationId,
+          participants: participants.map((p) => ({ ...p, id: uid('pt') })),
+          eventLine: {
+            x: src.eventLine.x + offset,
+            y: src.eventLine.y + offset,
+            width: src.eventLine.width,
+            height: src.eventLine.height,
+          },
+        }
+        ensureEventFits(ev)
+        this.transact(() => {
+          c.events.push(ev)
+          if (locationId) {
+            const loc = c.locations.find((l) => l.id === locationId)
+            if (loc) ensureLocationFits(loc, c.events.filter((e) => e.locationId === loc.id).length)
+          }
+          this.selection = { kind: 'event', id: ev.id }
+          this.libraryTab = 'event'
+        })
+        const tail = dropped.length ? `（当前小说缺少对应的${dropped.join('/')}，已忽略）` : ''
+        this.toast(`已粘贴事件「${ev.name}」${tail}`)
+        return
+      }
+
+      if (clip.kind === 'location') {
+        const src = clip.item
+        const loc: LocationItem = {
+          ...deepClone(src),
+          id: uid('loc'),
+          name: uniqueName(`${src.name} 副本`, c.locations.map((l) => l.name)),
+          eventLine: src.eventLine ? { x: src.eventLine.x + offset, y: src.eventLine.y + offset } : null,
+          map: { ...src.map, x: src.map.x + offset, y: src.map.y + offset },
+        }
+        this.transact(() => {
+          c.locations.push(loc)
+          this.selection = { kind: 'location', id: loc.id }
+          this.libraryTab = 'location'
+        })
+        this.toast(`已粘贴地点「${loc.name}」`)
+        return
+      }
+
+      const src = clip.item
+      const tp: TimePoint = {
+        id: uid('tp'),
+        name: uniqueName(`${src.name} 副本`, c.timePoints.map((t) => t.name)),
+        value: src.value,
+        gapBefore: null,
+      }
+      this.transact(() => {
+        c.timePoints = sortTimePoints([...c.timePoints, tp])
+        this.selection = { kind: 'timePoint', id: tp.id }
+      })
+      this.toast(`已粘贴时间点「${tp.name}」`)
     },
 
     /* ---------------- 删除 ---------------- */

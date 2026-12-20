@@ -634,7 +634,7 @@ onUnmounted(() => {
 
     <div v-if="!events.length && !standalonePersons.length" class="view-empty canvas-ui">
       <h3>事件线</h3>
-      <p>右键空白处新建事件或人物；把左侧人物拖到事件里，事件会膨胀把人物包住；拖事件两侧的圆点可连接因果线。</p>
+      <p>右键空白处新建事件或人物；把左侧人物拖到事件里，事件会膨胀把人物包住；拖事件两侧的圆点可连接因果线；选中元素后 Ctrl+C 复制、Ctrl+V 粘贴。</p>
     </div>
 
     <div class="view-tools canvas-ui" @pointerdown.stop>

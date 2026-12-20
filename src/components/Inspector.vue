@@ -48,7 +48,7 @@ const viewTip = computed(() => {
     case 'character':
       return '滚轮缩放横轴，Shift+滚轮缩放纵轴；左键拖空白平移；拖动左侧人物名可调整人物线高度。'
     default:
-      return '右键空白新建事件 / 人物；滚轮缩放画布；左键拖空白平移；拖事件两侧的圆点可连出因果线。'
+      return '右键空白新建事件 / 人物；滚轮缩放画布；左键拖空白平移；拖事件两侧的圆点可连出因果线；选中后 Ctrl+C 复制、Ctrl+V 粘贴。'
   }
 })
 </script>

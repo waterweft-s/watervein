@@ -51,6 +51,19 @@ function onKeydown(e: KeyboardEvent): void {
     store.redo()
     return
   }
+  if (mod && !e.shiftKey && !e.altKey && key === 'c') {
+    if (isEditableTarget(target)) return
+    const sel = window.getSelection()
+    if (sel && sel.toString().trim()) return
+    if (store.copySelected()) e.preventDefault()
+    return
+  }
+  if (mod && !e.shiftKey && !e.altKey && key === 'v') {
+    if (isEditableTarget(target)) return
+    e.preventDefault()
+    store.pasteClipboard()
+    return
+  }
   if (e.key === 'Delete' || e.key === 'Backspace') {
     if (isEditableTarget(target)) return
     if (store.selection) {

@@ -113,6 +113,13 @@ export type Selection =
   | { kind: 'timePoint'; id: string }
   | { kind: 'link'; id: string }
 
+export type ClipboardData = { sourceNovelId: string } & (
+  | { kind: 'person'; item: PersonItem }
+  | { kind: 'event'; item: EventItem }
+  | { kind: 'location'; item: LocationItem }
+  | { kind: 'timePoint'; item: TimePoint }
+)
+
 export interface ExportBundle {
   format: 'watervein'
   version: 1
