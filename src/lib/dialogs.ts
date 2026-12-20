@@ -15,9 +15,10 @@ export async function promptTimePoint(): Promise<{ name: string; value: number |
     { confirmText: '添加' },
   )
   if (!res) return null
-  const name = res.name.trim()
+  const name = String(res.name ?? '').trim()
   if (!name) return null
-  const raw = (res.value ?? '').trim()
+  const rawVal = res.value as unknown
+  const raw = rawVal == null ? '' : String(rawVal).trim()
   const value = raw === '' ? null : Number(raw)
   return { name, value: value !== null && Number.isFinite(value) ? value : null }
 }
@@ -32,9 +33,9 @@ export async function promptLocation(): Promise<{ name: string; description: str
     { confirmText: '创建' },
   )
   if (!res) return null
-  const name = res.name.trim()
+  const name = String(res.name ?? '').trim()
   if (!name) return null
-  return { name, description: (res.description ?? '').trim() }
+  return { name, description: String(res.description ?? '').trim() }
 }
 
 export async function promptRole(): Promise<string | null> {
@@ -44,7 +45,7 @@ export async function promptRole(): Promise<string | null> {
     { confirmText: '添加' },
   )
   if (!res) return null
-  const name = res.name.trim()
+  const name = String(res.name ?? '').trim()
   return name || null
 }
 
@@ -59,6 +60,6 @@ export async function promptNovelTitle(
     { confirmText },
   )
   if (!res) return null
-  const name = res.title.trim()
+  const name = String(res.title ?? '').trim()
   return name || null
 }

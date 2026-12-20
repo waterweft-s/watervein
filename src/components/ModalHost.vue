@@ -31,13 +31,16 @@ function submit(): void {
     resolveModal(true)
     return
   }
+  const out: Record<string, string> = {}
   for (const field of config.fields) {
-    if (field.required && !(values[field.key] ?? '').trim()) {
+    const str = String(values[field.key] ?? '')
+    if (field.required && !str.trim()) {
       error.value = `请填写「${field.label}」`
       return
     }
+    out[field.key] = str
   }
-  resolveModal({ ...values })
+  resolveModal(out)
 }
 </script>
 
