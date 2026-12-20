@@ -16,7 +16,6 @@ const panY = ref(0)
 const content = computed(() => store.content)
 const events = computed(() => content.value?.events ?? [])
 const standalonePersons = computed(() => (content.value?.persons ?? []).filter((p) => p.eventLine))
-const standaloneLocations = computed(() => (content.value?.locations ?? []).filter((l) => l.eventLine))
 
 const worldStyle = computed(() => ({
   transform: `translate(${panX.value}px, ${panY.value}px) scale(${zoom.value})`,
@@ -40,7 +39,7 @@ function timeName(id: string | null): string {
   return store.resolvedTimePoints.find((t) => t.id === id)?.name ?? ''
 }
 
-function isSel(kind: 'event' | 'person' | 'location', id: string): boolean {
+function isSel(kind: 'event' | 'person' | 'location' | 'link', id: string): boolean {
   const s = store.selection
   return Boolean(s && s.kind === kind && s.id === id)
 }
@@ -61,6 +60,118 @@ function eventStyle(ev: EventItem): Record<string, string> {
 
 function pointStyle(pos: { x: number; y: number }): Record<string, string> {
   return { left: `${pos.x}px`, top: `${pos.y}px` }
+}
+
+/* ---------------- 因果连线（接出点 → 接入点） ---------------- */
+
+type PortSide = 'in' | 'out'
+
+interface Pt {
+  x: number
+  y: number
+}
+
+function portPos(ev: EventItem, side: PortSide): Pt {
+  return {
+    x: side === 'in' ? ev.eventLine.x : ev.eventLine.x + ev.eventLine.width,
+    y: ev.eventLine.y + ev.eventLine.height / 2,
+  }
+}
+
+function bezierPath(a: Pt, b: Pt): string {
+  const bend = Math.max(42, Math.min(190, Math.abs(b.x - a.x) * 0.5 + Math.abs(b.y - a.y) * 0.16))
+  const c1x = a.x + (b.x >= a.x ? bend : bend * 0.75)
+  const c2x = b.x - (b.x >= a.x ? bend : bend * 0.75)
+  return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${c1x.toFixed(1)} ${a.y.toFixed(1)}, ${c2x.toFixed(1)} ${b.y.toFixed(1)}, ${b.x.toFixed(1)} ${b.y.toFixed(1)}`
+}
+
+interface LinkView {
+  id: string
+  d: string
+}
+
+const linkViews = computed<LinkView[]>(() => {
+  const c = content.value
+  if (!c) return []
+  const byId = new Map(c.events.map((e) => [e.id, e]))
+  const out: LinkView[] = []
+  for (const link of c.links ?? []) {
+    const from = byId.get(link.from)
+    const to = byId.get(link.to)
+    if (!from || !to) continue
+    out.push({ id: link.id, d: bezierPath(portPos(from, 'out'), portPos(to, 'in')) })
+  }
+  return out
+})
+
+interface LinkDragState {
+  eventId: string
+  side: PortSide
+  sx: number
+  sy: number
+  x: number
+  y: number
+  targetId: string | null
+}
+
+const linkDrag = ref<LinkDragState | null>(null)
+
+const tempLinkPath = computed(() => {
+  const d = linkDrag.value
+  if (!d) return ''
+  const cursor: Pt = { x: d.x, y: d.y }
+  const port: Pt = { x: d.sx, y: d.sy }
+  return d.side === 'out' ? bezierPath(port, cursor) : bezierPath(cursor, port)
+})
+
+const targetNeedSide = computed<PortSide | null>(() => {
+  const d = linkDrag.value
+  if (!d) return null
+  return d.side === 'out' ? 'in' : 'out'
+})
+
+function eventAtWorld(x: number, y: number, excludeId: string): EventItem | null {
+  const list = content.value?.events ?? []
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const e = list[i]
+    if (e.id === excludeId) continue
+    const r = e.eventLine
+    if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) return e
+  }
+  return null
+}
+
+function onPortDown(e: PointerEvent, ev: EventItem, side: PortSide): void {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  e.preventDefault()
+  const p = portPos(ev, side)
+  linkDrag.value = {
+    eventId: ev.id,
+    side,
+    sx: p.x,
+    sy: p.y,
+    x: p.x,
+    y: p.y,
+    targetId: null,
+  }
+}
+
+function onLinkDown(e: PointerEvent, linkId: string): void {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  store.select({ kind: 'link', id: linkId })
+}
+
+function onLinkContext(e: MouseEvent, linkId: string): void {
+  e.preventDefault()
+  e.stopPropagation()
+  store.select({ kind: 'link', id: linkId })
+  menu.value = {
+    x: e.clientX,
+    y: e.clientY,
+    items: [{ label: '删除因果连线', danger: true, onClick: () => store.deleteLink(linkId) }],
+  }
 }
 
 /* ---------------- 右键菜单 ---------------- */
@@ -91,7 +202,6 @@ function onCanvasContext(e: MouseEvent): void {
     items: [
       { label: '新建事件', onClick: () => store.addEvent({ x: pos.x, y: pos.y }) },
       { label: '新建人物', onClick: () => store.addPerson({ x: pos.x, y: pos.y }) },
-      { label: '新建地点', onClick: () => store.addLocation({ x: pos.x, y: pos.y }) },
     ],
   }
 }
@@ -223,23 +333,6 @@ function onPersonDown(e: PointerEvent, person: PersonItem): void {
   }
 }
 
-function onLocationDown(e: PointerEvent, loc: LocationItem): void {
-  if (e.button !== 0 || !loc.eventLine) return
-  e.stopPropagation()
-  store.select({ kind: 'location', id: loc.id })
-  elemDrag = {
-    mode: 'move',
-    kind: 'location',
-    id: loc.id,
-    startX: e.clientX,
-    startY: e.clientY,
-    origX: loc.eventLine.x,
-    origY: loc.eventLine.y,
-    moved: false,
-    txnStarted: false,
-  }
-}
-
 function onParticipantDown(e: PointerEvent, ev: EventItem, pt: Participant): void {
   if (e.button !== 0) return
   e.stopPropagation()
@@ -247,6 +340,16 @@ function onParticipantDown(e: PointerEvent, ev: EventItem, pt: Participant): voi
 }
 
 function onPointerMove(e: PointerEvent): void {
+  if (linkDrag.value) {
+    const pos = toWorld(e.clientX, e.clientY)
+    if (!pos) return
+    const st = linkDrag.value
+    st.x = pos.x
+    st.y = pos.y
+    const hit = eventAtWorld(pos.x, pos.y, st.eventId)
+    st.targetId = hit ? hit.id : null
+    return
+  }
   if (panState) {
     const dx = e.clientX - panState.startX
     const dy = e.clientY - panState.startY
@@ -301,6 +404,17 @@ function onPointerMove(e: PointerEvent): void {
 }
 
 function onPointerUp(): void {
+  if (linkDrag.value) {
+    const st = linkDrag.value
+    linkDrag.value = null
+    if (st.targetId) {
+      const fromId = st.side === 'out' ? st.eventId : st.targetId
+      const toId = st.side === 'out' ? st.targetId : st.eventId
+      if (store.addEventLink(fromId, toId)) store.toast('已连接因果线')
+      else store.toast('这两个事件之间已经有同向的因果线了')
+    }
+    return
+  }
   if (panState) {
     if (!panState.moved) store.clearSelection()
     panState = null
@@ -385,6 +499,7 @@ onUnmounted(() => {
   if (elemDrag?.txnStarted) store.commitTxn()
   elemDrag = null
   panState = null
+  linkDrag.value = null
 })
 </script>
 
@@ -401,28 +516,31 @@ onUnmounted(() => {
     <div class="view-grid" :style="gridStyle"></div>
 
     <div class="world" :style="worldStyle">
-      <!-- 独立地点 -->
-      <div
-        v-for="loc in standaloneLocations"
-        :key="loc.id"
-        class="canvas-location"
-        :class="{ selected: isSel('location', loc.id) }"
-        :style="pointStyle(loc.eventLine!)"
-        @pointerdown="onLocationDown($event, loc)"
-        @contextmenu="onElementContext($event, 'location', loc.id)"
-      >
-        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+      <!-- 因果连线层（位于事件下方） -->
+      <svg class="ev-link-layer" width="1" height="1" aria-hidden="true">
+        <defs>
+          <marker id="wv-arrow" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" />
+          </marker>
+          <marker id="wv-arrow-sel" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" />
+          </marker>
+        </defs>
+        <g v-for="lk in linkViews" :key="lk.id">
           <path
-            d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linejoin="round"
+            class="ev-link-hit"
+            :d="lk.d"
+            @pointerdown="onLinkDown($event, lk.id)"
+            @contextmenu="onLinkContext($event, lk.id)"
           />
-          <circle cx="12" cy="10" r="2.4" fill="currentColor" />
-        </svg>
-        <span class="loc-chip-name">{{ loc.name }}</span>
-      </div>
+          <path
+            class="ev-link"
+            :class="{ selected: isSel('link', lk.id) }"
+            :d="lk.d"
+            :marker-end="isSel('link', lk.id) ? 'url(#wv-arrow-sel)' : 'url(#wv-arrow)'"
+          />
+        </g>
+      </svg>
 
       <!-- 独立人物 -->
       <div
@@ -434,7 +552,10 @@ onUnmounted(() => {
         @pointerdown="onPersonDown($event, person)"
         @contextmenu="onElementContext($event, 'person', person.id)"
       >
-        <span class="person-avatar" :style="{ background: person.color }">{{ initialOf(person.name) }}</span>
+        <span class="person-avatar" :style="{ background: person.color }">
+          <img v-if="person.avatar" :src="person.avatar" alt="" draggable="false" />
+          <template v-else>{{ initialOf(person.name) }}</template>
+        </span>
         <span class="person-name">{{ person.name }}</span>
       </div>
 
@@ -443,14 +564,21 @@ onUnmounted(() => {
         v-for="ev in events"
         :key="ev.id"
         class="canvas-event"
-        :class="{ selected: isSel('event', ev.id), 'drop-target': dragOverEventId === ev.id }"
+        :class="{
+          selected: isSel('event', ev.id),
+          'drop-target': dragOverEventId === ev.id,
+          'has-bg': Boolean(ev.bgImage),
+          'link-target': linkDrag?.targetId === ev.id,
+        }"
         :style="eventStyle(ev)"
+        :data-event-id="ev.id"
         @pointerdown="onEventDown($event, ev)"
         @contextmenu="onElementContext($event, 'event', ev.id)"
         @dragover="onEventDragOver($event, ev)"
         @dragleave="onEventDragLeave($event, ev)"
         @drop="onEventDrop($event, ev)"
       >
+        <div v-if="ev.bgImage" class="ev-bg" :style="{ backgroundImage: `url(${ev.bgImage})` }"></div>
         <div class="ev-card">
           <div class="ev-head">
             <span class="ev-title">{{ ev.name }}</span>
@@ -470,20 +598,43 @@ onUnmounted(() => {
                 class="ev-chip-avatar"
                 :style="{ background: personById(pt.personId)?.color ?? '#3f7f9e' }"
               >
-                {{ initialOf(personById(pt.personId)?.name ?? '') }}
+                <img
+                  v-if="personById(pt.personId)?.avatar"
+                  :src="personById(pt.personId)!.avatar!"
+                  alt=""
+                  draggable="false"
+                />
+                <template v-else>{{ initialOf(personById(pt.personId)?.name ?? '') }}</template>
               </span>
               <span class="ev-chip-name">{{ personById(pt.personId)?.name ?? '未知' }}</span>
             </div>
             <div v-if="!ev.participants.length" class="ev-drop-hint">把人物拖进来</div>
           </div>
         </div>
+        <div
+          class="ev-port ev-port-in"
+          :class="{ active: linkDrag?.eventId === ev.id && linkDrag?.side === 'in', hover: linkDrag?.targetId === ev.id && targetNeedSide === 'in' }"
+          title="接入点：可接入多个事件的接出点"
+          @pointerdown="onPortDown($event, ev, 'in')"
+        ></div>
+        <div
+          class="ev-port ev-port-out"
+          :class="{ active: linkDrag?.eventId === ev.id && linkDrag?.side === 'out', hover: linkDrag?.targetId === ev.id && targetNeedSide === 'out' }"
+          title="接出点：拖到另一个事件的接入点，表示因果关系"
+          @pointerdown="onPortDown($event, ev, 'out')"
+        ></div>
         <div class="ev-resize" title="拖动调整大小" @pointerdown="onResizeDown($event, ev)"></div>
       </div>
+
+      <!-- 正在拖出的连线 -->
+      <svg v-if="linkDrag" class="ev-link-temp" width="1" height="1" aria-hidden="true">
+        <path :d="tempLinkPath" class="ev-link-temp-path" marker-end="url(#wv-arrow-sel)" />
+      </svg>
     </div>
 
-    <div v-if="!events.length && !standalonePersons.length && !standaloneLocations.length" class="view-empty canvas-ui">
+    <div v-if="!events.length && !standalonePersons.length" class="view-empty canvas-ui">
       <h3>事件线</h3>
-      <p>右键空白处新建事件、人物或地点；把左侧人物拖到事件里，事件会膨胀把人物包住。</p>
+      <p>右键空白处新建事件或人物；把左侧人物拖到事件里，事件会膨胀把人物包住；拖事件两侧的圆点可连接因果线。</p>
     </div>
 
     <div class="view-tools canvas-ui" @pointerdown.stop>

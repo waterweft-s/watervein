@@ -381,7 +381,10 @@ function laneStroke(index: number, isMain: boolean): string {
       :title="lane.isMain ? '主角 · 上下拖动调整高度' : '上下拖动调整高度'"
       @pointerdown="onLabelDown($event, lane)"
     >
-      <span class="cl-avatar" :style="{ background: laneStroke(persons.indexOf(lane.person), lane.isMain) }">{{ initialOf(lane.person.name) }}</span>
+      <span class="cl-avatar" :style="{ background: laneStroke(persons.indexOf(lane.person), lane.isMain) }">
+        <img v-if="lane.person.avatar" :src="lane.person.avatar" alt="" draggable="false" />
+        <template v-else>{{ initialOf(lane.person.name) }}</template>
+      </span>
       <span class="cl-name">{{ lane.person.name }}</span>
       <span v-if="lane.isMain" class="cl-badge">主角</span>
     </div>

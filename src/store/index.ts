@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type {
   EventItem,
+  EventLink,
   ExportBundle,
   LibraryTab,
   LocationItem,
@@ -238,6 +239,7 @@ export const useNovelStore = defineStore('novel', {
       else if (s.kind === 'event' && !c.events.some((e) => e.id === s.id)) this.selection = null
       else if (s.kind === 'location' && !c.locations.some((l) => l.id === s.id)) this.selection = null
       else if (s.kind === 'timePoint' && !c.timePoints.some((t) => t.id === s.id)) this.selection = null
+      else if (s.kind === 'link' && !(c.links ?? []).some((l) => l.id === s.id)) this.selection = null
       else if (s.kind === 'participant') {
         const ev = c.events.find((e) => e.id === s.eventId)
         if (!ev || !ev.participants.some((p) => p.id === s.id)) this.selection = null
@@ -327,6 +329,7 @@ export const useNovelStore = defineStore('novel', {
         faction: '',
         description: '',
         color: nextPersonColor(c.persons.map((p) => p.color)),
+        avatar: null,
         eventLine: hasPos ? { x: opts.x as number, y: opts.y as number } : null,
         chartY: null,
       }
@@ -362,6 +365,7 @@ export const useNovelStore = defineStore('novel', {
         description: '',
         timePointId: opts.timePointId ?? null,
         locationId,
+        bgImage: null,
         participants: [],
         eventLine: {
           x,
@@ -497,8 +501,11 @@ export const useNovelStore = defineStore('novel', {
       } else if (s.kind === 'event') {
         this.transact(() => {
           c.events = c.events.filter((e) => e.id !== s.id)
+          c.links = (c.links ?? []).filter((l) => l.from !== s.id && l.to !== s.id)
           this.selection = null
         })
+      } else if (s.kind === 'link') {
+        this.deleteLink(s.id)
       } else if (s.kind === 'location') {
         this.transact(() => {
           c.locations = c.locations.filter((l) => l.id !== s.id)
@@ -519,7 +526,12 @@ export const useNovelStore = defineStore('novel', {
       if (!c) return
       this.transact(() => {
         c.events = c.events.filter((e) => e.id !== eventId)
+        c.links = (c.links ?? []).filter((l) => l.from !== eventId && l.to !== eventId)
         if (this.selection?.kind === 'event' && this.selection.id === eventId) this.selection = null
+        if (this.selection?.kind === 'link') {
+          const link = (c.links ?? []).find((l) => l.id === this.selection!.id)
+          if (!link) this.selection = null
+        }
         if (this.selection?.kind === 'participant' && this.selection.eventId === eventId) {
           this.selection = null
         }
@@ -636,6 +648,47 @@ export const useNovelStore = defineStore('novel', {
         if (this.selection?.kind === 'timePoint' && this.selection.id === timePointId) {
           this.selection = null
         }
+      })
+    },
+
+    /* ---------------- 人物头像 / 事件底图 / 因果连线 ---------------- */
+
+    setPersonAvatar(personId: string, dataUrl: string | null): void {
+      const person = this.content?.persons.find((p) => p.id === personId)
+      if (!person || person.avatar === dataUrl) return
+      this.transact(() => {
+        person.avatar = dataUrl
+      })
+    },
+
+    setEventBgImage(eventId: string, dataUrl: string | null): void {
+      const ev = this.content?.events.find((e) => e.id === eventId)
+      if (!ev || ev.bgImage === dataUrl) return
+      this.transact(() => {
+        ev.bgImage = dataUrl
+      })
+    },
+
+    /** 从事件的接出点连向另一个事件的接入点；返回是否新建成功 */
+    addEventLink(fromId: string, toId: string): boolean {
+      const c = this.content
+      if (!c || !fromId || !toId || fromId === toId) return false
+      if (!c.events.some((e) => e.id === fromId) || !c.events.some((e) => e.id === toId)) return false
+      if (!c.links) c.links = []
+      if (c.links.some((l) => l.from === fromId && l.to === toId)) return false
+      const link: EventLink = { id: uid('ln'), from: fromId, to: toId }
+      this.transact(() => {
+        c.links.push(link)
+      })
+      return true
+    },
+
+    deleteLink(linkId: string): void {
+      const c = this.content
+      if (!c) return
+      this.transact(() => {
+        c.links = (c.links ?? []).filter((l) => l.id !== linkId)
+        if (this.selection?.kind === 'link' && this.selection.id === linkId) this.selection = null
       })
     },
 

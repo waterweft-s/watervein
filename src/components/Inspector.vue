@@ -6,6 +6,7 @@ import InspectorEvent from './InspectorEvent.vue'
 import InspectorLocation from './InspectorLocation.vue'
 import InspectorParticipant from './InspectorParticipant.vue'
 import InspectorTimePoint from './InspectorTimePoint.vue'
+import InspectorLink from './InspectorLink.vue'
 
 const store = useNovelStore()
 const sel = computed(() => store.selection)
@@ -18,6 +19,7 @@ const panelComp = computed(() => {
   if (kind === 'location') return InspectorLocation
   if (kind === 'participant') return InspectorParticipant
   if (kind === 'timePoint') return InspectorTimePoint
+  if (kind === 'link') return InspectorLink
   return null
 })
 
@@ -46,7 +48,7 @@ const viewTip = computed(() => {
     case 'character':
       return '滚轮缩放横轴，Shift+滚轮缩放纵轴；左键拖空白平移；拖动左侧人物名可调整人物线高度。'
     default:
-      return '右键空白新建事件 / 人物 / 地点；滚轮缩放画布；左键拖空白平移；把人物拖进事件试试。'
+      return '右键空白新建事件 / 人物；滚轮缩放画布；左键拖空白平移；拖事件两侧的圆点可连出因果线。'
   }
 })
 </script>

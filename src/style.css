@@ -2235,3 +2235,260 @@ select.input {
   top: 14px;
   bottom: auto;
 }
+
+/* ============================================================
+   人物头像 / 事件底图 / 因果连线
+   ============================================================ */
+
+.btn-xs {
+  padding: 4px 9px;
+  font-size: 11.5px;
+  border-radius: 6px;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.avatar-editor,
+.ev-bg-editor {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.avatar-preview {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ev-bg-editor {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ev-bg-preview {
+  width: 100%;
+  height: 92px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--bg-elev);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.ev-bg-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatar-preview img,
+.lib-avatar img,
+.person-avatar img,
+.ev-chip-avatar img,
+.cl-avatar img,
+.tl-participant i img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+/* 事件底图 */
+.ev-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ev-card {
+  z-index: 1;
+}
+
+.canvas-event.has-bg .ev-card {
+  background: linear-gradient(180deg, rgba(8, 14, 16, 0.74) 0%, rgba(8, 14, 16, 0.16) 46%, rgba(8, 14, 16, 0.56) 100%);
+}
+
+.canvas-event.has-bg .ev-title {
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+
+.canvas-event.has-bg .ev-tag {
+  background: rgba(10, 16, 18, 0.58);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #f1f6f7;
+}
+
+.canvas-event.has-bg .ev-drop-hint {
+  background: rgba(10, 16, 18, 0.35);
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #eef4f5;
+}
+
+/* 事件接入 / 接出点 */
+.ev-port {
+  position: absolute;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--bg-panel);
+  transform: translateY(-50%);
+  cursor: crosshair;
+  z-index: 4;
+  transition: transform 0.12s, border-color 0.12s, background 0.12s, box-shadow 0.12s;
+}
+
+.ev-port-in {
+  left: -8px;
+}
+
+.ev-port-out {
+  right: -8px;
+}
+
+.ev-port:hover,
+.ev-port.active {
+  transform: translateY(-50%) scale(1.22);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.ev-port.hover {
+  transform: translateY(-50%) scale(1.35);
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.canvas-event.link-target {
+  border-color: var(--accent);
+  border-style: dashed;
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md);
+}
+
+/* 因果连线 */
+.ev-link-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8000px;
+  height: 6000px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ev-link-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.ev-link {
+  fill: none;
+  stroke: var(--accent-border);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  transition: stroke 0.12s, stroke-width 0.12s;
+}
+
+.ev-link.selected {
+  stroke: var(--accent);
+  stroke-width: 2.8;
+}
+
+#wv-arrow path {
+  fill: var(--accent-border);
+}
+
+#wv-arrow-sel path {
+  fill: var(--accent);
+}
+
+.ev-link-temp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8000px;
+  height: 6000px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.ev-link-temp-path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.kind-chip.kind-link {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.link-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.link-event {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--ink);
+  font-size: 12px;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.link-event:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.link-arrow {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}

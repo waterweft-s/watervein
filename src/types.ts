@@ -14,6 +14,8 @@ export interface PersonItem {
   faction: string
   description: string
   color: string
+  /** Optional avatar image as a data URL */
+  avatar: string | null
   /** Standalone block position on the event-line canvas; null = not placed there */
   eventLine: Point2 | null
   /** Manual lane height override in character-line chart; null = default layout */
@@ -33,6 +35,8 @@ export interface EventItem {
   description: string
   timePointId: string | null
   locationId: string | null
+  /** Optional background image as a data URL */
+  bgImage: string | null
   participants: Participant[]
   eventLine: {
     x: number
@@ -69,12 +73,20 @@ export interface ResolvedTimePoint extends TimePoint {
   gap: number
 }
 
+/** Causal link: output port of `from` -> input port of `to` */
+export interface EventLink {
+  id: string
+  from: string
+  to: string
+}
+
 export interface NovelContent {
   persons: PersonItem[]
   events: EventItem[]
   locations: LocationItem[]
   timePoints: TimePoint[]
   roles: string[]
+  links: EventLink[]
 }
 
 export interface MapImage {
@@ -99,6 +111,7 @@ export type Selection =
   | { kind: 'location'; id: string }
   | { kind: 'participant'; eventId: string; id: string }
   | { kind: 'timePoint'; id: string }
+  | { kind: 'link'; id: string }
 
 export interface ExportBundle {
   format: 'watervein'

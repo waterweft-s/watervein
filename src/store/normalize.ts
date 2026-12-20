@@ -1,5 +1,6 @@
 import type {
   EventItem,
+  EventLink,
   LocationItem,
   MapImage,
   Novel,
@@ -40,7 +41,19 @@ export function emptyContent(): NovelContent {
     locations: [],
     timePoints: [],
     roles: [...DEFAULT_ROLES],
+    links: [],
   }
+}
+
+function asImageDataUrl(v: unknown): string | null {
+  return typeof v === 'string' && v.startsWith('data:image/') ? v : null
+}
+
+function normalizeLink(raw: any): EventLink | null {
+  const from = asString(raw?.from)
+  const to = asString(raw?.to)
+  if (!from || !to || from === to) return null
+  return { id: asString(raw?.id) || uid('ln'), from, to }
 }
 
 function normalizePerson(raw: any, index: number): PersonItem {
@@ -56,6 +69,7 @@ function normalizePerson(raw: any, index: number): PersonItem {
     faction: asString(raw?.faction),
     description: asString(raw?.description),
     color: asString(raw?.color) || nextPersonColor([]) || ['#3f7f9e', '#c57a5c', '#58927a'][index % 3],
+    avatar: asImageDataUrl(raw?.avatar),
     eventLine,
     chartY: asFiniteOrNull(raw?.chartY),
   }
@@ -77,6 +91,7 @@ function normalizeEvent(raw: any, index: number): EventItem {
     description: asString(raw?.description),
     timePointId: raw?.timePointId ? asString(raw.timePointId) : null,
     locationId: raw?.locationId ? asString(raw.locationId) : null,
+    bgImage: asImageDataUrl(raw?.bgImage),
     participants: Array.isArray(raw?.participants) ? raw.participants.map(normalizeParticipant) : [],
     eventLine: {
       x: asFinite(pos?.x, 120 + (index % 4) * 240),
@@ -141,7 +156,21 @@ export function normalizeContent(raw: any): NovelContent {
     const count = events.filter((e) => e.locationId === loc.id).length
     ensureLocationFits(loc, count)
   }
-  return { persons, events, locations, timePoints: sortTimePoints(timePoints), roles }
+  const eventIds = new Set(events.map((e) => e.id))
+  const links: EventLink[] = []
+  const seenPairs = new Set<string>()
+  if (Array.isArray(raw?.links)) {
+    for (const r of raw.links) {
+      const link = normalizeLink(r)
+      if (!link) continue
+      if (!eventIds.has(link.from) || !eventIds.has(link.to)) continue
+      const key = `${link.from}->${link.to}`
+      if (seenPairs.has(key)) continue
+      seenPairs.add(key)
+      links.push(link)
+    }
+  }
+  return { persons, events, locations, timePoints: sortTimePoints(timePoints), roles, links }
 }
 
 function normalizeMapImage(raw: any): MapImage | null {

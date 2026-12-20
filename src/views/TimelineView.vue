@@ -55,6 +55,9 @@ function personColor(personId: string): string {
 function personName(personId: string): string {
   return content.value?.persons.find((p) => p.id === personId)?.name ?? '未知'
 }
+function personAvatar(personId: string): string | null {
+  return content.value?.persons.find((p) => p.id === personId)?.avatar ?? null
+}
 
 function isEventSelected(id: string): boolean {
   const s = store.selection
@@ -434,7 +437,10 @@ onUnmounted(() => {
           </div>
           <div class="tl-participants">
             <span v-for="pt in ev.participants" :key="pt.id" class="tl-participant">
-              <i :style="{ background: personColor(pt.personId) }">{{ initialOf(personName(pt.personId)) }}</i>
+              <i :style="{ background: personColor(pt.personId) }">
+                <img v-if="personAvatar(pt.personId)" :src="personAvatar(pt.personId)!" alt="" draggable="false" />
+                <template v-else>{{ initialOf(personName(pt.personId)) }}</template>
+              </i>
               {{ personName(pt.personId) }}
             </span>
             <span v-if="!ev.participants.length" class="tl-none">没有人物参与</span>

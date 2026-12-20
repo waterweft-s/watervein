@@ -3,11 +3,37 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useNovelStore } from '../store'
 import { askConfirm } from '../lib/modal'
 import { promptLocation, promptTimePoint } from '../lib/dialogs'
+import { processEventBgFile } from '../lib/image'
 
 const props = defineProps<{ id: string }>()
 const store = useNovelStore()
 const nameInputEl = ref<HTMLInputElement | null>(null)
+const timeSelectEl = ref<HTMLSelectElement | null>(null)
+const bgInputEl = ref<HTMLInputElement | null>(null)
+const bgBusy = ref(false)
 const ev = computed(() => store.content?.events.find((e) => e.id === props.id) ?? null)
+
+async function onBgChange(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  bgBusy.value = true
+  try {
+    const dataUrl = await processEventBgFile(file)
+    store.setEventBgImage(props.id, dataUrl)
+    store.toast('已更新事件底图')
+  } catch (err) {
+    store.toast(`底图上传失败：${err instanceof Error ? err.message : String(err)}`, 3600)
+  } finally {
+    bgBusy.value = false
+  }
+}
+
+function removeBg(): void {
+  store.setEventBgImage(props.id, null)
+  store.toast('已移除事件底图')
+}
 
 watch(
   () => store.focusNameNonce,
@@ -31,18 +57,28 @@ async function onTimeSelect(e: Event): Promise<void> {
   const target = ev.value
   if (!target) return
   const value = el.value
-  if (value === '__new__') {
-    const res = await promptTimePoint()
-    if (!res) {
-      el.value = target.timePointId ?? ''
-      return
-    }
-    const id = store.addTimePoint(res.name, res.value, false)
-    store.setEventTime(target.id, id)
+  const prev = target.timePointId ?? ''
+  if (value !== '__new__') {
+    store.setEventTime(target.id, value || null)
     el.value = target.timePointId ?? ''
     return
   }
-  store.setEventTime(target.id, value || null)
+  el.value = prev
+  const res = await promptTimePoint()
+  if (!res) return
+  try {
+    const id = store.addTimePoint(res.name, res.value, false)
+    if (!id) {
+      store.toast('时间点创建失败，请重试')
+      return
+    }
+    store.setEventTime(target.id, id)
+    await nextTick()
+    if (timeSelectEl.value) timeSelectEl.value.value = ev.value?.timePointId ?? ''
+    store.toast(`已新建时间点「${res.name}」`)
+  } catch (err) {
+    store.toast(`新建时间点失败：${err instanceof Error ? err.message : String(err)}`, 4000)
+  }
 }
 
 async function onLocationSelect(e: Event): Promise<void> {
@@ -50,25 +86,30 @@ async function onLocationSelect(e: Event): Promise<void> {
   const target = ev.value
   if (!target) return
   const value = el.value
-  if (value === '__new__') {
-    const res = await promptLocation()
-    if (!res) {
-      el.value = target.locationId ?? ''
-      return
-    }
-    const id = store.addLocation({ select: false })
-    store.transact(() => {
-      const loc = store.content?.locations.find((l) => l.id === id)
-      if (loc) {
-        loc.name = res.name
-        loc.description = res.description
-      }
-    })
-    store.setEventLocation(target.id, id)
+  const prev = target.locationId ?? ''
+  if (value !== '__new__') {
+    store.setEventLocation(target.id, value || null)
     el.value = target.locationId ?? ''
     return
   }
-  store.setEventLocation(target.id, value || null)
+  el.value = prev
+  const res = await promptLocation()
+  if (!res) return
+  const id = store.addLocation({ select: false })
+  if (!id) {
+    store.toast('地点创建失败，请重试')
+    return
+  }
+  store.transact(() => {
+    const loc = store.content?.locations.find((l) => l.id === id)
+    if (loc) {
+      loc.name = res.name
+      loc.description = res.description
+    }
+  })
+  store.setEventLocation(target.id, id)
+  await nextTick()
+  el.value = target.locationId ?? ''
 }
 
 async function onDelete(): Promise<void> {
@@ -90,9 +131,26 @@ async function onDelete(): Promise<void> {
       <input ref="nameInputEl" v-model="ev.name" class="input" type="text" @focus="store.beginTxn()" @blur="commitName" />
     </label>
 
+    <div class="field">
+      <span class="field-label">底图</span>
+      <div class="ev-bg-editor">
+        <div class="ev-bg-preview" :class="{ empty: !ev.bgImage }">
+          <img v-if="ev.bgImage" :src="ev.bgImage" alt="事件底图" draggable="false" />
+          <span v-else>无底图</span>
+        </div>
+        <div class="avatar-actions">
+          <button type="button" class="btn btn-xs" :disabled="bgBusy" @click="bgInputEl?.click()">
+            {{ bgBusy ? '处理中…' : ev.bgImage ? '更换底图' : '上传底图' }}
+          </button>
+          <button v-if="ev.bgImage" type="button" class="btn btn-xs" @click="removeBg">移除</button>
+          <input ref="bgInputEl" type="file" accept="image/*" class="hidden-input" @change="onBgChange" />
+        </div>
+      </div>
+    </div>
+
     <label class="field">
       <span class="field-label">时间</span>
-      <select class="input" :value="ev.timePointId ?? ''" @change="onTimeSelect">
+      <select ref="timeSelectEl" class="input" :value="ev.timePointId ?? ''" @change="onTimeSelect">
         <option value="__new__">+ 新时间点</option>
         <option value="">无时间</option>
         <option v-for="tp in store.resolvedTimePoints" :key="tp.id" :value="tp.id">{{ tp.name }}</option>

@@ -118,7 +118,10 @@ onUnmounted(() => {
             @click="store.select({ kind: 'person', id: person.id })"
             @dragstart="onPersonDragStart($event, person)"
           >
-            <span class="lib-avatar" :style="{ background: person.color }">{{ initialOf(person.name) }}</span>
+            <span class="lib-avatar" :style="{ background: person.color }">
+              <img v-if="person.avatar" :src="person.avatar" alt="" draggable="false" />
+              <template v-else>{{ initialOf(person.name) }}</template>
+            </span>
             <span class="lib-main">
               <span class="lib-name">{{ person.name }}</span>
               <span class="lib-sub">{{ person.role || '未设定位' }}</span>
