@@ -4,6 +4,8 @@
 
 在线使用：<https://waterweft-s.github.io/watervein/>
 
+QQ 交流群：**517682920**（使用问题、建议、Bug 反馈都欢迎进群）
+
 ## 四个视图
 
 | 视图 | 用途 |

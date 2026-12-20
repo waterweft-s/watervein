@@ -8,7 +8,17 @@ import { promptNovelTitle } from '../lib/dialogs'
 declare const __APP_BUILD__: string
 
 const store = useNovelStore()
+const QQ_GROUP = '517682920'
 const buildId = typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : ''
+
+async function copyGroup(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(QQ_GROUP)
+    store.toast(`群号已复制：${QQ_GROUP}`)
+  } catch {
+    store.toast(`QQ 交流群：${QQ_GROUP}`)
+  }
+}
 
 function hardRefresh(): void {
   store.persistNow()
@@ -207,6 +217,14 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
       </button>
       <button type="button" class="tool-btn" title="导出全部小说为 JSON 备份" @click="onExport">
         导出
+      </button>
+      <button
+        type="button"
+        class="group-tag"
+        :title="`QQ 交流群：${QQ_GROUP}（点击复制群号）`"
+        @click="copyGroup"
+      >
+        QQ 交流群 {{ QQ_GROUP }}
       </button>
       <button
         v-if="buildId"
