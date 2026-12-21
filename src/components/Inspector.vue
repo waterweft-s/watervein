@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useNovelStore } from '../store'
 import { isMobile } from '../lib/viewport'
+import { askConfirm } from '../lib/modal'
 import InspectorPerson from './InspectorPerson.vue'
 import InspectorBlock from './InspectorBlock.vue'
 import InspectorEvent from './InspectorEvent.vue'
@@ -16,6 +17,91 @@ const content = computed(() => store.content)
 
 /** 桌面端看 inspectorCollapsed；移动端由底部抽屉状态 mobileInspectorOpen 控制 */
 const showBody = computed(() => (isMobile.value ? store.mobileInspectorOpen : !store.inspectorCollapsed))
+
+interface HeaderDeleteInfo {
+  short: string
+  title: string
+  msg: string
+}
+
+/** 移动端面板标题栏上的删除按钮信息（底部删除按钮仅桌面端显示） */
+const headerDelete = computed<HeaderDeleteInfo | null>(() => {
+  const s = sel.value
+  const c = content.value
+  if (!s || !c) return null
+  switch (s.kind) {
+    case 'event': {
+      const ev = c.events.find((e) => e.id === s.id)
+      return ev ? { short: '删除事件', title: '删除事件', msg: `确定删除事件「${ev.name}」吗？` } : null
+    }
+    case 'person': {
+      const p = c.persons.find((x) => x.id === s.id)
+      if (!p) return null
+      const used = c.events.filter((e) => e.participants.some((x) => x.personId === p.id)).length
+      const blocks = c.blocks.filter((b) => b.personId === p.id).length
+      const copies: string[] = []
+      if (used > 0) copies.push(`${used} 个事件里的副本`)
+      if (blocks > 0) copies.push(`${blocks} 个画布副本`)
+      const msg = copies.length
+        ? `确定删除人物「${p.name}」吗？该人物还有${copies.join('、')}，会一并移除。`
+        : `确定删除人物「${p.name}」吗？`
+      return { short: '删除人物', title: '删除人物', msg }
+    }
+    case 'location': {
+      const loc = c.locations.find((x) => x.id === s.id)
+      return loc
+        ? {
+            short: '删除地点',
+            title: '删除地点',
+            msg: `确定删除地点「${loc.name}」吗？其中的事件会保留，但地点字段会被清空。`,
+          }
+        : null
+    }
+    case 'timePoint': {
+      const tp = c.timePoints.find((x) => x.id === s.id)
+      if (!tp) return null
+      const used = c.events.filter((e) => e.timePointId === tp.id).length
+      const msg =
+        used > 0
+          ? `删除时间点「${tp.name}」后，${used} 个引用它的事件会变为未定时间。`
+          : `确定删除时间点「${tp.name}」吗？`
+      return { short: '删除时间点', title: '删除时间点', msg }
+    }
+    case 'block': {
+      const b = c.blocks.find((x) => x.id === s.id)
+      const p = b ? c.persons.find((x) => x.id === b.personId) : null
+      return {
+        short: '删除副本',
+        title: '删除画布副本',
+        msg: `确定删除「${p?.name ?? '人物'}」在事件线上的副本吗？人物库中的本体不受影响。`,
+      }
+    }
+    case 'link':
+      return { short: '删除连线', title: '删除因果连线', msg: '' }
+    case 'participant':
+      return { short: '移出事件', title: '从本事件移除', msg: '' }
+    default:
+      return null
+  }
+})
+
+async function onHeaderDelete(): Promise<void> {
+  const s = sel.value
+  const info = headerDelete.value
+  if (!s || !info) return
+  if (s.kind === 'participant') {
+    store.removeParticipant(s.eventId, s.id)
+    store.toast('已从本事件移除')
+    return
+  }
+  if (s.kind === 'link') {
+    store.deleteLink(s.id)
+    store.toast('已删除因果连线')
+    return
+  }
+  const ok = await askConfirm(info.title, info.msg, { confirmText: '删除' })
+  if (ok) store.deleteSelected()
+}
 
 function closeInspector(): void {
   if (isMobile.value) store.mobileInspectorOpen = false
@@ -82,9 +168,30 @@ const viewTip = computed(() => {
     <template v-if="showBody">
       <div class="inspector-head">
         <span class="inspector-title">属性</span>
-        <button type="button" class="icon-btn" title="收起属性面板" @click="closeInspector">
-          ›
-        </button>
+        <div class="inspector-head-actions">
+          <button
+            v-if="isMobile && headerDelete"
+            type="button"
+            class="inspector-del-btn"
+            :title="headerDelete.title"
+            @click="onHeaderDelete"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M2.5 4.2h11M6.2 4.2V2.8h3.6v1.4M4 4.2l.6 9h6.8l.6-9M6.8 6.6v4.2M9.2 6.6v4.2"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>{{ headerDelete.short }}</span>
+          </button>
+          <button type="button" class="icon-btn" title="收起属性面板" @click="closeInspector">
+            ›
+          </button>
+        </div>
       </div>
 
       <div class="inspector-body">

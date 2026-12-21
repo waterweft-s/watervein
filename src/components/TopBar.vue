@@ -4,6 +4,7 @@ import { useNovelStore } from '../store'
 import type { ViewMode } from '../types'
 import { askConfirm } from '../lib/modal'
 import { promptNovelTitle } from '../lib/dialogs'
+import { isDarkTheme, toggleTheme } from '../lib/theme'
 
 declare const __APP_BUILD__: string
 
@@ -177,6 +178,36 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
           <button type="button" class="novel-menu-action danger" @click="onDeleteNovel">删除当前小说</button>
         </div>
       </div>
+
+      <button
+        type="button"
+        class="theme-switch"
+        role="switch"
+        :aria-checked="isDarkTheme"
+        :title="isDarkTheme ? '当前夜间模式，点击切换到日间' : '当前日间模式，点击切换到夜间'"
+        :aria-label="isDarkTheme ? '切换到日间模式' : '切换到夜间模式'"
+        @click="toggleTheme"
+      >
+        <span class="theme-switch-track">
+          <svg class="theme-ico theme-ico-sun" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="3.1" fill="currentColor" />
+            <path
+              d="M8 1v1.8M8 13.2V15M1 8h1.8M13.2 8H15M3.05 3.05l1.27 1.27M11.68 11.68l1.27 1.27M12.95 3.05l-1.27 1.27M4.32 11.68l-1.27 1.27"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+            />
+          </svg>
+          <svg class="theme-ico theme-ico-moon" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.7 5.7 0 1 0 7 7Z"
+              fill="currentColor"
+            />
+          </svg>
+          <span class="theme-switch-knob"></span>
+        </span>
+      </button>
 
       <button
         type="button"

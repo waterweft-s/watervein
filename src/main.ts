@@ -4,6 +4,7 @@ import App from './App.vue'
 import './style.css'
 import { useNovelStore } from './store'
 import { modalState } from './lib/modal'
+import './lib/theme'
 
 declare const __APP_BUILD__: string
 
