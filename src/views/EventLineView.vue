@@ -6,6 +6,7 @@ import { clamp, initialOf, rgba } from '../lib/utils'
 import { EVENT_MIN_W, eventMinHeight } from '../lib/geometry'
 import { PERSON_BLOCK_H, PERSON_BLOCK_W } from '../lib/placement'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
+import { usePinch } from '../lib/pinch'
 
 const store = useNovelStore()
 const rootEl = ref<HTMLElement | null>(null)
@@ -13,6 +14,27 @@ const rootEl = ref<HTMLElement | null>(null)
 const zoom = ref(1)
 const panX = ref(0)
 const panY = ref(0)
+
+/* ---------------- 双指捏合缩放 / 平移 ---------------- */
+
+let pinchBase: { zoom: number; panX: number; panY: number } | null = null
+const pinch = usePinch(rootEl, {
+  onStart: () => {
+    pinchBase = { zoom: zoom.value, panX: panX.value, panY: panY.value }
+    cancelAllInteractions()
+  },
+  onMove: (p) => {
+    const base = pinchBase
+    const rect = rootEl.value?.getBoundingClientRect()
+    if (!base || !rect) return
+    const next = clamp(base.zoom * p.scale, 0.3, 2.4)
+    const wx = (p.startClientX - rect.left - base.panX) / base.zoom
+    const wy = (p.startClientY - rect.top - base.panY) / base.zoom
+    panX.value = p.clientX - rect.left - wx * next
+    panY.value = p.clientY - rect.top - wy * next
+    zoom.value = next
+  },
+})
 
 const content = computed(() => store.content)
 const events = computed(() => content.value?.events ?? [])
@@ -287,6 +309,7 @@ let panState: PanState | null = null
 
 function onBackgroundDown(e: PointerEvent): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   if ((e.target as HTMLElement).closest('.canvas-ui')) return
   panState = {
     startX: e.clientX,
@@ -319,27 +342,105 @@ interface ResizeDrag extends BaseDrag {
 type ElemDrag = MoveDrag | ResizeDrag
 let elemDrag: ElemDrag | null = null
 
+/* ---- 触摸：轻点选中弹面板 / 长按后拖动 / 拖手柄改大小（后两者不弹面板） ---- */
+
+const TOUCH_SLOP = 10
+const LONG_PRESS_MS = 300
+const armedEventId = ref<string | null>(null)
+
+interface EventPress {
+  id: string
+  pointerId: number
+  startX: number
+  startY: number
+  timer: ReturnType<typeof setTimeout> | null
+  armed: boolean
+}
+let eventPress: EventPress | null = null
+
+function clearEventPress(): void {
+  if (eventPress?.timer) clearTimeout(eventPress.timer)
+  eventPress = null
+  armedEventId.value = null
+}
+
+/** 双指手势开始时，收掉正在进行的所有单指交互 */
+function cancelAllInteractions(): void {
+  clearEventPress()
+  if (elemDrag) {
+    if (elemDrag.txnStarted) store.commitTxn()
+    elemDrag = null
+  }
+  panState = null
+  linkDrag.value = null
+  ptDrag.value = null
+  blockDrag.value = null
+  dragOverEventId.value = null
+}
+
 function onEventDown(e: PointerEvent, ev: EventItem): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
-  store.select({ kind: 'event', id: ev.id })
-  elemDrag = {
-    mode: 'move',
-    kind: 'event',
+  if (e.pointerType !== 'touch') {
+    store.select({ kind: 'event', id: ev.id })
+    elemDrag = {
+      mode: 'move',
+      kind: 'event',
+      id: ev.id,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: ev.eventLine.x,
+      origY: ev.eventLine.y,
+      moved: false,
+      txnStarted: false,
+    }
+    return
+  }
+  // 触摸：不立即选中，等抬起判断轻点；按住超过 300ms 才进入移动
+  clearEventPress()
+  const press: EventPress = {
     id: ev.id,
+    pointerId: e.pointerId,
     startX: e.clientX,
     startY: e.clientY,
-    origX: ev.eventLine.x,
-    origY: ev.eventLine.y,
-    moved: false,
-    txnStarted: false,
+    timer: null,
+    armed: false,
   }
+  press.timer = setTimeout(() => {
+    if (eventPress !== press) return
+    press.timer = null
+    const cur = content.value?.events.find((x) => x.id === press.id)
+    if (!cur) return
+    press.armed = true
+    armedEventId.value = cur.id
+    store.select({ kind: 'event', id: cur.id }, { openInspector: false })
+    elemDrag = {
+      mode: 'move',
+      kind: 'event',
+      id: cur.id,
+      startX: press.startX,
+      startY: press.startY,
+      origX: cur.eventLine.x,
+      origY: cur.eventLine.y,
+      moved: false,
+      txnStarted: false,
+    }
+    try {
+      navigator.vibrate?.(8)
+    } catch {
+      /* ignore */
+    }
+  }, LONG_PRESS_MS)
+  eventPress = press
 }
 
 function onResizeDown(e: PointerEvent, ev: EventItem): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
-  store.select({ kind: 'event', id: ev.id })
+  // 拖手柄改大小优先于打开面板：触摸时只高亮选中，不弹面板
+  store.select({ kind: 'event', id: ev.id }, { openInspector: e.pointerType !== 'touch' })
   elemDrag = {
     mode: 'resize',
     kind: 'event',
@@ -364,6 +465,9 @@ interface BlockDragState {
   dy: number
   moved: boolean
   targetEventId: string | null
+  touch: boolean
+  threshold: number
+  selected: boolean
 }
 const blockDrag = ref<BlockDragState | null>(null)
 
@@ -377,8 +481,10 @@ function blockStyle(block: PersonBlock): Record<string, string> {
 
 function onBlockDown(e: PointerEvent, block: PersonBlock): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
-  store.select({ kind: 'block', id: block.id })
+  const touch = e.pointerType === 'touch'
+  if (!touch) store.select({ kind: 'block', id: block.id })
   blockDrag.value = {
     id: block.id,
     personId: block.personId,
@@ -390,6 +496,9 @@ function onBlockDown(e: PointerEvent, block: PersonBlock): void {
     dy: 0,
     moved: false,
     targetEventId: null,
+    touch,
+    threshold: touch ? TOUCH_SLOP : 3,
+    selected: !touch,
   }
 }
 
@@ -421,13 +530,18 @@ interface PtDragState {
   clientY: number
   worldX: number
   worldY: number
+  touch: boolean
+  threshold: number
+  selected: boolean
 }
 const ptDrag = ref<PtDragState | null>(null)
 
 function onParticipantDown(e: PointerEvent, ev: EventItem, pt: Participant): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
-  store.select({ kind: 'participant', eventId: ev.id, id: pt.id })
+  const touch = e.pointerType === 'touch'
+  if (!touch) store.select({ kind: 'participant', eventId: ev.id, id: pt.id })
   const pos = toWorld(e.clientX, e.clientY)
   ptDrag.value = {
     eventId: ev.id,
@@ -446,6 +560,9 @@ function onParticipantDown(e: PointerEvent, ev: EventItem, pt: Participant): voi
     clientY: e.clientY,
     worldX: pos?.x ?? 0,
     worldY: pos?.y ?? 0,
+    touch,
+    threshold: touch ? TOUCH_SLOP : 3,
+    selected: !touch,
   }
 }
 
@@ -488,6 +605,16 @@ function eventScreenRect(
 }
 
 function onPointerMove(e: PointerEvent): void {
+  if (pinch.locked.value) return
+  if (eventPress && !eventPress.armed) {
+    if (eventPress.pointerId === e.pointerId) {
+      const moved = Math.hypot(e.clientX - eventPress.startX, e.clientY - eventPress.startY)
+      if (moved > TOUCH_SLOP) clearEventPress()
+      else return
+    } else {
+      return
+    }
+  }
   if (linkDrag.value) {
     const pos = toWorld(e.clientX, e.clientY)
     if (!pos) return
@@ -512,8 +639,12 @@ function onPointerMove(e: PointerEvent): void {
     const dx = e.clientX - pd.startX
     const dy = e.clientY - pd.startY
     if (!pd.moved) {
-      if (Math.hypot(dx, dy) < 3) return
+      if (Math.hypot(dx, dy) < pd.threshold) return
       pd.moved = true
+      if (!pd.selected) {
+        pd.selected = true
+        store.select({ kind: 'participant', eventId: pd.eventId, id: pd.ptId }, { openInspector: false })
+      }
     }
     const pos = toWorld(e.clientX, e.clientY)
     if (pos) {
@@ -544,8 +675,12 @@ function onPointerMove(e: PointerEvent): void {
     const dx = e.clientX - bd.startX
     const dy = e.clientY - bd.startY
     if (!bd.moved) {
-      if (Math.hypot(dx, dy) < 3) return
+      if (Math.hypot(dx, dy) < bd.threshold) return
       bd.moved = true
+      if (!bd.selected) {
+        bd.selected = true
+        store.select({ kind: 'block', id: bd.id }, { openInspector: false })
+      }
     }
     bd.dx = dx / zoom.value
     bd.dy = dy / zoom.value
@@ -593,7 +728,18 @@ function onPointerMove(e: PointerEvent): void {
   }
 }
 
-function onPointerUp(): void {
+function onPointerUp(e?: PointerEvent): void {
+  if (pinch.locked.value) return
+  if (eventPress) {
+    const press = eventPress
+    const samePointer = !e || e.pointerId === press.pointerId
+    if (!press.armed) {
+      clearEventPress()
+      if (samePointer) store.select({ kind: 'event', id: press.id })
+      return
+    }
+    if (samePointer) clearEventPress()
+  }
   if (linkDrag.value) {
     const st = linkDrag.value
     linkDrag.value = null
@@ -608,7 +754,11 @@ function onPointerUp(): void {
   const pd = ptDrag.value
   if (pd) {
     ptDrag.value = null
-    if (!pd.moved) return
+    if (!pd.moved) {
+      // 触摸轻点人物副本：抬起时才选中并弹出面板
+      if (pd.touch) store.select({ kind: 'participant', eventId: pd.eventId, id: pd.ptId })
+      return
+    }
     if (!pd.outside) {
       store.moveParticipant(pd.eventId, pd.ptId, pd.dx, pd.dy)
     } else if (pd.targetEventId) {
@@ -623,7 +773,11 @@ function onPointerUp(): void {
   const bd = blockDrag.value
   if (bd) {
     blockDrag.value = null
-    if (!bd.moved) return
+    if (!bd.moved) {
+      // 触摸轻点独立人物：抬起时才选中并弹出面板；拖动过则不弹
+      if (bd.touch) store.select({ kind: 'block', id: bd.id })
+      return
+    }
     let landed = false
     if (bd.targetEventId) {
       if (store.moveBlockToEvent(bd.id, bd.targetEventId)) {
@@ -702,6 +856,46 @@ function onEventDrop(e: DragEvent, ev: EventItem): void {
   }
 }
 
+/* ---------------- 从侧边栏触摸拖人物进画布 / 进事件 ---------------- */
+
+interface PersonDropDetail {
+  personId: string
+  phase: 'move' | 'drop' | 'cancel'
+  clientX: number
+  clientY: number
+}
+
+function onPersonDropEvent(e: Event): void {
+  const d = (e as CustomEvent<PersonDropDetail>).detail
+  if (!d) return
+  const rect = rootEl.value?.getBoundingClientRect()
+  const inside = Boolean(
+    rect && rect.width > 0 && d.clientX >= rect.left && d.clientX <= rect.right && d.clientY >= rect.top && d.clientY <= rect.bottom,
+  )
+  if (d.phase === 'move') {
+    if (!inside) {
+      dragOverEventId.value = null
+      return
+    }
+    const pos = toWorld(d.clientX, d.clientY)
+    dragOverEventId.value = pos ? eventAtWorld(pos.x, pos.y, '')?.id ?? null : null
+    return
+  }
+  dragOverEventId.value = null
+  if (d.phase !== 'drop' || !inside) return
+  const pos = toWorld(d.clientX, d.clientY)
+  const person = personById(d.personId)
+  if (!pos || !person) return
+  const hit = eventAtWorld(pos.x, pos.y, '')
+  if (hit) {
+    if (!store.addParticipant(hit.id, d.personId)) store.toast('这个人物已经在该事件中了')
+    else store.toast(`已把「${person.name}」放进事件「${hit.name}」`)
+  } else {
+    store.addBlock(d.personId, pos.x - PERSON_BLOCK_W / 2, pos.y - PERSON_BLOCK_H / 2)
+    store.toast(`已把「${person.name}」放到事件线`)
+  }
+}
+
 /** 把被请求定位的事件挪到画布中央 */
 function applyEventFocus(): void {
   const req = store.focusEvent
@@ -730,6 +924,7 @@ onMounted(() => {
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
   window.addEventListener('pointercancel', onPointerUp)
+  window.addEventListener('wv-person-drag', onPersonDropEvent)
 })
 
 onActivated(() => {
@@ -740,6 +935,8 @@ onUnmounted(() => {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
+  window.removeEventListener('wv-person-drag', onPersonDropEvent)
+  clearEventPress()
   if (elemDrag?.txnStarted) store.commitTxn()
   elemDrag = null
   panState = null
@@ -829,6 +1026,7 @@ onUnmounted(() => {
             ptDrag?.targetEventId === ev.id,
           'has-bg': Boolean(ev.bgImage),
           'link-target': linkDrag?.targetId === ev.id,
+          'long-press': armedEventId === ev.id,
         }"
         :style="eventStyle(ev)"
         :data-event-id="ev.id"

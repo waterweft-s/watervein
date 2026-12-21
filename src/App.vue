@@ -81,6 +81,7 @@ function onKeydown(e: KeyboardEvent): void {
 
 let lpTimer: ReturnType<typeof setTimeout> | null = null
 let lpStart: { x: number; y: number } | null = null
+const lpTouchIds = new Set<number>()
 
 function clearLongPress(): void {
   if (lpTimer) {
@@ -90,10 +91,24 @@ function clearLongPress(): void {
   lpStart = null
 }
 
+/** 长按只对画布空白处生效；可拖拽元素（事件/人物/指针等）自己处理长按，不弹右键菜单 */
+const LP_SKIP_SELECTOR = [
+  'button', 'input', 'textarea', 'select', 'a', '.context-menu', '.modal-card',
+  '.sidebar', '.inspector', '.canvas-ui',
+  '.canvas-event', '.ev-chip', '.canvas-person', '.ev-port', '.ev-resize',
+  '.map-pin-wrap', '.tl-card', '.tl-marker', '.tl-untimed-chip', '.tl-add-btn',
+  '.cl-node', '.cl-label', '.cl-tools',
+].join(', ')
+
 function onDocPointerDown(e: PointerEvent): void {
-  if (e.pointerType !== 'touch' || !e.isPrimary) return
+  if (e.pointerType !== 'touch') return
+  lpTouchIds.add(e.pointerId)
+  if (lpTouchIds.size > 1 || !e.isPrimary) {
+    clearLongPress()
+    return
+  }
   const target = e.target as HTMLElement | null
-  if (target && target.closest('button, input, textarea, select, a, .context-menu, .modal-card')) return
+  if (target && target.closest(LP_SKIP_SELECTOR)) return
   clearLongPress()
   const x = e.clientX
   const y = e.clientY
@@ -120,6 +135,11 @@ function onDocPointerMove(e: PointerEvent): void {
   if (Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > 10) clearLongPress()
 }
 
+function onDocPointerUp(e: PointerEvent): void {
+  if (e.pointerType === 'touch') lpTouchIds.delete(e.pointerId)
+  clearLongPress()
+}
+
 function flush(): void {
   store.persistNow()
 }
@@ -129,16 +149,16 @@ onMounted(() => {
   window.addEventListener('pagehide', flush)
   window.addEventListener('pointerdown', onDocPointerDown)
   window.addEventListener('pointermove', onDocPointerMove)
-  window.addEventListener('pointerup', clearLongPress)
-  window.addEventListener('pointercancel', clearLongPress)
+  window.addEventListener('pointerup', onDocPointerUp)
+  window.addEventListener('pointercancel', onDocPointerUp)
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', flush)
   window.removeEventListener('pointerdown', onDocPointerDown)
   window.removeEventListener('pointermove', onDocPointerMove)
-  window.removeEventListener('pointerup', clearLongPress)
-  window.removeEventListener('pointercancel', clearLongPress)
+  window.removeEventListener('pointerup', onDocPointerUp)
+  window.removeEventListener('pointercancel', onDocPointerUp)
   clearLongPress()
 })
 </script>

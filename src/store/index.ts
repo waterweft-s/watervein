@@ -285,10 +285,13 @@ export const useNovelStore = defineStore('novel', {
       this.sidebarWidth = Math.min(420, Math.max(200, width))
     },
 
-    select(selection: Selection): void {
+    /**
+     * 选中元素。openInspector=false 用于移动端拖拽中：只高亮选中，不弹出底部属性面板。
+     */
+    select(selection: Selection, opts: { openInspector?: boolean } = {}): void {
       this.selection = selection
       if (isMobile.value) {
-        this.mobileInspectorOpen = true
+        this.mobileInspectorOpen = opts.openInspector !== false
         this.mobileSidebarOpen = false
       }
     },

@@ -59,6 +59,87 @@ function onPersonDragStart(e: DragEvent, person: PersonItem): void {
   e.dataTransfer.setData('text/plain', person.name)
 }
 
+/* ---------------- 触摸：从侧边栏把人物拖进画布 ---------------- */
+
+const dragGhost = ref<{ x: number; y: number; person: PersonItem } | null>(null)
+let suppressClick = false
+
+function dispatchPersonDrag(personId: string, phase: 'move' | 'drop' | 'cancel', x: number, y: number): void {
+  window.dispatchEvent(
+    new CustomEvent('wv-person-drag', { detail: { personId, phase, clientX: x, clientY: y } }),
+  )
+}
+
+function onPersonItemDown(e: PointerEvent, person: PersonItem, fromHandle = false): void {
+  if (e.pointerType !== 'touch') return
+  const startX = e.clientX
+  const startY = e.clientY
+  const pointerId = e.pointerId
+  let active = false
+
+  const onMove = (ev: PointerEvent): void => {
+    if (ev.pointerId !== pointerId) return
+    const dx = ev.clientX - startX
+    const dy = ev.clientY - startY
+    if (!active) {
+      // 从条目主体按住时，明显的竖向滑动留给列表滚动；按住右侧手柄则任意方向都能拖出
+      if (!fromHandle && Math.abs(dy) > 16 && Math.abs(dy) > Math.abs(dx) * 2) {
+        cleanup()
+        return
+      }
+      if (Math.hypot(dx, dy) < 9) return
+      if (!fromHandle && Math.abs(dx) < 6) return
+      active = true
+      suppressClick = true
+      // 收起侧栏和遮罩，让画布露出来
+      store.mobileSidebarOpen = false
+      store.mobileInspectorOpen = false
+    }
+    dragGhost.value = { x: ev.clientX, y: ev.clientY, person }
+    dispatchPersonDrag(person.id, 'move', ev.clientX, ev.clientY)
+  }
+
+  const onUp = (ev: PointerEvent): void => {
+    if (ev.pointerId !== pointerId) return
+    const wasActive = active
+    const x = ev.clientX
+    const y = ev.clientY
+    cleanup()
+    if (!wasActive) return
+    if (store.view === 'event') {
+      dispatchPersonDrag(person.id, 'drop', x, y)
+    } else {
+      store.toast('切到事件线后再把人物拖进画布')
+    }
+  }
+
+  const onCancel = (ev: PointerEvent): void => {
+    if (ev.pointerId !== pointerId) return
+    if (active) dispatchPersonDrag(person.id, 'cancel', ev.clientX, ev.clientY)
+    cleanup()
+  }
+
+  const cleanup = (): void => {
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onCancel)
+    dragGhost.value = null
+    active = false
+  }
+
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onCancel)
+}
+
+function onPersonItemClick(person: PersonItem): void {
+  if (suppressClick) {
+    suppressClick = false
+    return
+  }
+  store.select({ kind: 'person', id: person.id })
+}
+
 /* 拖动改变侧边栏宽度 */
 const resizing = ref(false)
 
@@ -107,7 +188,7 @@ onUnmounted(() => {
     <div class="sidebar-body">
       <!-- 人物库 -->
       <template v-if="store.libraryTab === 'person'">
-        <p class="sidebar-tip">拖动人物到画布可放在事件线，拖到事件上可成为事件副本。</p>
+        <p class="sidebar-tip">拖动人物（手机可按住右侧 ⠿）到画布可放在事件线，拖到事件上可成为事件副本。</p>
         <div v-if="!persons.length" class="sidebar-empty">
           <p>还没有人物</p>
           <span>点击下方「新建人物」，或在画布右键创建</span>
@@ -119,7 +200,8 @@ onUnmounted(() => {
             class="library-item person-item"
             :class="{ selected: isSelected('person', person.id) }"
             draggable="true"
-            @click="store.select({ kind: 'person', id: person.id })"
+            @click="onPersonItemClick(person)"
+            @pointerdown="onPersonItemDown($event, person)"
             @dragstart="onPersonDragStart($event, person)"
           >
             <span class="lib-avatar" :style="{ background: person.color }">
@@ -130,7 +212,11 @@ onUnmounted(() => {
               <span class="lib-name">{{ person.name }}</span>
               <span class="lib-sub">{{ person.role || '未设定位' }}</span>
             </span>
-            <span class="drag-grip" title="拖到画布或事件中" aria-hidden="true">⠿</span>
+            <span
+              class="drag-grip"
+              title="拖到画布或事件中"
+              @pointerdown.stop="onPersonItemDown($event, person, true)"
+            >⠿</span>
           </li>
         </ul>
       </template>
@@ -210,4 +296,14 @@ onUnmounted(() => {
 
     <div class="sidebar-resizer" title="拖动调整侧边栏宽度" @pointerdown="onResizeDown"></div>
   </aside>
+
+  <Teleport to="body">
+    <div v-if="dragGhost" class="lib-drag-ghost" :style="{ left: `${dragGhost.x}px`, top: `${dragGhost.y}px` }">
+      <span class="lib-avatar" :style="{ background: dragGhost.person.color }">
+        <img v-if="dragGhost.person.avatar" :src="dragGhost.person.avatar" alt="" />
+        <template v-else>{{ initialOf(dragGhost.person.name) }}</template>
+      </span>
+      <span class="lib-drag-name">{{ dragGhost.person.name }}</span>
+    </div>
+  </Teleport>
 </template>

@@ -6,6 +6,7 @@ import { clamp, initialOf } from '../lib/utils'
 import { markerDragGaps } from '../lib/time'
 import { promptTimePoint } from '../lib/dialogs'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
+import { usePinch } from '../lib/pinch'
 
 const store = useNovelStore()
 const rootEl = ref<HTMLElement | null>(null)
@@ -22,6 +23,43 @@ const CARD_STEP = CARD_H + 10
 const zoom = ref(1)
 const panX = ref(0)
 const panY = ref(0)
+
+/* ---------------- 双指捏合缩放 / 平移 ---------------- */
+let pinchBase: { zoom: number; panX: number; panY: number } | null = null
+const pinch = usePinch(rootEl, {
+  onStart: () => {
+    pinchBase = { zoom: zoom.value, panX: panX.value, panY: panY.value }
+    cancelInteractions()
+  },
+  onMove: (p) => {
+    const base = pinchBase
+    const rect = rootEl.value?.getBoundingClientRect()
+    if (!base || !rect) return
+    const next = clamp(base.zoom * p.scale, 0.35, 2.6)
+    const wx = (p.startClientX - rect.left - ORIGIN_X - base.panX) / base.zoom
+    const mx = p.clientX - rect.left
+    panX.value = mx - ORIGIN_X - wx * next
+    panY.value = base.panY + p.dy
+    zoom.value = next
+  },
+})
+
+const TOUCH_SLOP = 10
+let markerTap: { id: string } | null = null
+let markerTapX = 0
+let markerTapY = 0
+
+function cancelInteractions(): void {
+  if (markerDrag?.txn) store.commitTxn()
+  markerDrag = null
+  markerTap = null
+  panState = null
+  cardDrag = null
+  dragPreview.value = null
+  untimedDrag = null
+  ghost.value = null
+  pendingCardTap = null
+}
 
 const content = computed(() => store.content)
 const resolved = computed(() => store.resolvedTimePoints)
@@ -177,6 +215,7 @@ let panState: PanState | null = null
 
 function onBackgroundDown(e: PointerEvent): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   const target = e.target as HTMLElement
   if (target.closest('.tl-card, .tl-marker, .tl-untimed, .tl-add-btn, .tl-tools')) return
   panState = {
@@ -197,23 +236,44 @@ function resetView(): void {
 /* ---------------- 拖动时间点调整间距 ---------------- */
 
 interface MarkerDrag {
+  id: string
   index: number
   startX: number
+  startY: number
   snapshot: ResolvedTimePoint[]
   txn: boolean
+  touch: boolean
+  moved: boolean
+  selected: boolean
 }
 let markerDrag: MarkerDrag | null = null
 
 function onMarkerDown(e: PointerEvent, tp: ResolvedTimePoint, index: number): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
-  store.select({ kind: 'timePoint', id: tp.id })
-  if (index <= 0) return
+  const touch = e.pointerType === 'touch'
+  if (touch) markerTap = null
+  else store.select({ kind: 'timePoint', id: tp.id })
+  if (index <= 0) {
+    // 第一个时间点不能拖间距；触摸时记录下来，抬起若是轻点再选中
+    if (touch) {
+      markerTap = { id: tp.id }
+      markerTapX = e.clientX
+      markerTapY = e.clientY
+    }
+    return
+  }
   markerDrag = {
+    id: tp.id,
     index,
     startX: e.clientX,
+    startY: e.clientY,
     snapshot: store.resolvedTimePoints.map((t) => ({ ...t })),
     txn: false,
+    touch,
+    moved: false,
+    selected: !touch,
   }
 }
 
@@ -227,22 +287,35 @@ interface CardDrag {
   startX: number
   startY: number
   moved: boolean
+  touch: boolean
+  threshold: number
+  selected: boolean
 }
 let cardDrag: CardDrag | null = null
 
 function onCardDown(e: PointerEvent, ev: EventItem): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
-  store.select({ kind: 'event', id: ev.id })
-  if (!ev.timePointId) return
+  const touch = e.pointerType === 'touch'
+  // 触摸：拖动卡片只改所属时间点，不弹面板；轻点抬起才选中并弹面板
+  if (!touch) store.select({ kind: 'event', id: ev.id })
+  if (!ev.timePointId) {
+    if (touch) pendingCardTap = { id: ev.id, x0: e.clientX, y0: e.clientY }
+    return
+  }
   cardDrag = {
     id: ev.id,
     timePointId: ev.timePointId,
     startX: e.clientX,
     startY: e.clientY,
     moved: false,
+    touch,
+    threshold: touch ? TOUCH_SLOP : 4,
+    selected: !touch,
   }
 }
+let pendingCardTap: { id: string; x0: number; y0: number } | null = null
 
 function cardStyle(ev: EventItem, row: number): Record<string, string> {
   const tp = resolved.value.find((t) => t.id === ev.timePointId)
@@ -257,13 +330,15 @@ function cardStyle(ev: EventItem, row: number): Record<string, string> {
 /* ---------------- 未定时间条 ---------------- */
 
 const ghost = ref<{ id: string; x: number; y: number } | null>(null)
-let untimedDrag: { id: string; name: string; startX: number; startY: number } | null = null
+let untimedDrag: { id: string; name: string; startX: number; startY: number; touch: boolean; moved: boolean } | null = null
 
 function onUntimedDown(e: PointerEvent, ev: EventItem): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
-  store.select({ kind: 'event', id: ev.id })
-  untimedDrag = { id: ev.id, name: ev.name, startX: e.clientX, startY: e.clientY }
+  const touch = e.pointerType === 'touch'
+  if (!touch) store.select({ kind: 'event', id: ev.id })
+  untimedDrag = { id: ev.id, name: ev.name, startX: e.clientX, startY: e.clientY, touch, moved: false }
 }
 
 function onUntimedWheel(e: WheelEvent): void {
@@ -275,6 +350,11 @@ function onUntimedWheel(e: WheelEvent): void {
 /* ---------------- 全局指针事件 ---------------- */
 
 function onPointerMove(e: PointerEvent): void {
+  if (pinch.locked.value) return
+  if (pendingCardTap) {
+    if (Math.hypot(e.clientX - pendingCardTap.x0, e.clientY - pendingCardTap.y0) > TOUCH_SLOP) pendingCardTap = null
+    return
+  }
   if (panState) {
     const dx = e.clientX - panState.startX
     const dy = e.clientY - panState.startY
@@ -285,8 +365,22 @@ function onPointerMove(e: PointerEvent): void {
     return
   }
 
+  if (markerTap) {
+    if (Math.hypot(e.clientX - markerTapX, e.clientY - markerTapY) > TOUCH_SLOP) markerTap = null
+    return
+  }
+
   if (markerDrag) {
-    const delta = (e.clientX - markerDrag.startX) / zoom.value
+    const rawDx = e.clientX - markerDrag.startX
+    if (!markerDrag.moved) {
+      if (Math.hypot(rawDx, e.clientY - markerDrag.startY) < (markerDrag.touch ? TOUCH_SLOP : 2)) return
+      markerDrag.moved = true
+      if (!markerDrag.selected) {
+        markerDrag.selected = true
+        store.select({ kind: 'timePoint', id: markerDrag.id }, { openInspector: false })
+      }
+    }
+    const delta = rawDx / zoom.value
     const gaps = markerDragGaps(markerDrag.snapshot, markerDrag.index, delta)
     if (!gaps) return
     if (!markerDrag.txn) {
@@ -300,8 +394,14 @@ function onPointerMove(e: PointerEvent): void {
   if (cardDrag) {
     const dx = e.clientX - cardDrag.startX
     const dy = e.clientY - cardDrag.startY
-    if (!cardDrag.moved && Math.hypot(dx, dy) < 4) return
-    cardDrag.moved = true
+    if (!cardDrag.moved) {
+      if (Math.hypot(dx, dy) < cardDrag.threshold) return
+      cardDrag.moved = true
+      if (!cardDrag.selected) {
+        cardDrag.selected = true
+        store.select({ kind: 'event', id: cardDrag.id }, { openInspector: false })
+      }
+    }
     dragPreview.value = { id: cardDrag.id, dx, dy }
     return
   }
@@ -309,7 +409,9 @@ function onPointerMove(e: PointerEvent): void {
   if (untimedDrag && !ghost.value) {
     const dx = e.clientX - untimedDrag.startX
     const dy = e.clientY - untimedDrag.startY
-    if (Math.hypot(dx, dy) >= 4) {
+    if (Math.hypot(dx, dy) >= (untimedDrag.touch ? TOUCH_SLOP : 4)) {
+      untimedDrag.moved = true
+      if (untimedDrag.touch) store.select({ kind: 'event', id: untimedDrag.id }, { openInspector: false })
       ghost.value = { id: untimedDrag.id, x: e.clientX, y: e.clientY }
     }
   }
@@ -319,18 +421,39 @@ function onPointerMove(e: PointerEvent): void {
 }
 
 function onPointerUp(e: PointerEvent): void {
+  if (pinch.locked.value) return
+  if (pendingCardTap) {
+    const p = pendingCardTap
+    pendingCardTap = null
+    store.select({ kind: 'event', id: p.id })
+    return
+  }
+  if (markerTap) {
+    const p = markerTap
+    markerTap = null
+    store.select({ kind: 'timePoint', id: p.id })
+    return
+  }
   if (panState) {
     if (!panState.moved) store.clearSelection()
     panState = null
   }
   if (markerDrag) {
-    if (markerDrag.txn) store.commitTxn()
+    const d = markerDrag
+    if (d.txn) store.commitTxn()
     markerDrag = null
+    // 触摸轻点时间点：抬起才选中弹面板；拖过则不弹
+    if (!d.moved && d.touch) store.select({ kind: 'timePoint', id: d.id })
+    return
   }
   if (cardDrag) {
     const drag = cardDrag
     cardDrag = null
     dragPreview.value = null
+    if (!drag.moved) {
+      if (drag.touch) store.select({ kind: 'event', id: drag.id })
+      return
+    }
     if (drag.moved) {
       const ev = content.value?.events.find((x) => x.id === drag.id)
       const originTp = resolved.value.find((t) => t.id === drag.timePointId)
@@ -357,7 +480,11 @@ function onPointerUp(e: PointerEvent): void {
     const g = ghost.value
     untimedDrag = null
     ghost.value = null
-    if (!g) return
+    if (!g) {
+      // 触摸轻点未定时间事件：未拖动，选中并弹面板
+      if (drag.touch) store.select({ kind: 'event', id: drag.id })
+      return
+    }
     const rect = rootEl.value?.getBoundingClientRect()
     if (!rect) return
     if (e.clientY < rect.top + UNTIMED_H) return
@@ -394,8 +521,12 @@ onUnmounted(() => {
   window.removeEventListener('pointercancel', onPointerUp)
   if (markerDrag?.txn) store.commitTxn()
   markerDrag = null
+  markerTap = null
+  pendingCardTap = null
   panState = null
   cardDrag = null
+  untimedDrag = null
+  ghost.value = null
 })
 </script>
 

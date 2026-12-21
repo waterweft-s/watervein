@@ -6,6 +6,7 @@ import { clamp } from '../lib/utils'
 import { processMapFile } from '../lib/image'
 import { promptLocation } from '../lib/dialogs'
 import { isMobile } from '../lib/viewport'
+import { usePinch } from '../lib/pinch'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
 
 const store = useNovelStore()
@@ -15,6 +16,26 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const zoom = ref(1)
 const panX = ref(48)
 const panY = ref(36)
+
+/* ---------------- 双指捏合缩放 / 平移 ---------------- */
+let pinchBase: { zoom: number; panX: number; panY: number } | null = null
+const pinch = usePinch(rootEl, {
+  onStart: () => {
+    pinchBase = { zoom: zoom.value, panX: panX.value, panY: panY.value }
+    cancelInteractions()
+  },
+  onMove: (p) => {
+    const base = pinchBase
+    const rect = rootEl.value?.getBoundingClientRect()
+    if (!base || !rect) return
+    const next = clamp(base.zoom * p.scale, 0.3, 2.6)
+    const wx = (p.startClientX - rect.left - base.panX) / base.zoom
+    const wy = (p.startClientY - rect.top - base.panY) / base.zoom
+    panX.value = p.clientX - rect.left - wx * next
+    panY.value = p.clientY - rect.top - wy * next
+    zoom.value = next
+  },
+})
 
 const content = computed(() => store.content)
 const locations = computed(() => content.value?.locations ?? [])
@@ -288,11 +309,26 @@ interface LocDrag {
   origY: number
   moved: boolean
   txn: boolean
+  touch: boolean
+  threshold: number
+  selected: boolean
 }
 let locDrag: LocDrag | null = null
 
+const TOUCH_SLOP = 10
+
+function cancelInteractions(): void {
+  if (locDrag) {
+    if (locDrag.txn) store.commitTxn()
+    locDrag = null
+  }
+  panState = null
+  hoveredLocId.value = null
+}
+
 function onBackgroundDown(e: PointerEvent): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   const target = e.target as HTMLElement
   if (target.closest('.map-pin-wrap, .map-tools, .view-tools')) return
   panState = {
@@ -306,9 +342,12 @@ function onBackgroundDown(e: PointerEvent): void {
 
 function onLocDown(e: PointerEvent, loc: LocationItem): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
   hoveredLocId.value = null
-  store.select({ kind: 'location', id: loc.id })
+  const touch = e.pointerType === 'touch'
+  // 触摸：拖动只移动指针，不弹面板；轻点抬起时才选中并弹出面板
+  if (!touch) store.select({ kind: 'location', id: loc.id })
   locDrag = {
     id: loc.id,
     startX: e.clientX,
@@ -317,6 +356,9 @@ function onLocDown(e: PointerEvent, loc: LocationItem): void {
     origY: loc.map.y,
     moved: false,
     txn: false,
+    touch,
+    threshold: touch ? TOUCH_SLOP : 3,
+    selected: !touch,
   }
 }
 
@@ -325,6 +367,7 @@ function onPopDown(e: PointerEvent): void {
 }
 
 function onPointerMove(e: PointerEvent): void {
+  if (pinch.locked.value) return
   if (panState) {
     const dx = e.clientX - panState.startX
     const dy = e.clientY - panState.startY
@@ -339,8 +382,12 @@ function onPointerMove(e: PointerEvent): void {
     const dx = e.clientX - locDrag.startX
     const dy = e.clientY - locDrag.startY
     if (!locDrag.moved) {
-      if (Math.hypot(dx, dy) < 3) return
+      if (Math.hypot(dx, dy) < locDrag.threshold) return
       locDrag.moved = true
+      if (!locDrag.selected) {
+        locDrag.selected = true
+        store.select({ kind: 'location', id: locDrag.id }, { openInspector: false })
+      }
     }
     if (!locDrag.txn) {
       store.beginTxn()
@@ -356,13 +403,17 @@ function onPointerMove(e: PointerEvent): void {
 }
 
 function onPointerUp(): void {
+  if (pinch.locked.value) return
   if (panState) {
     if (!panState.moved) store.clearSelection()
     panState = null
   }
   if (locDrag) {
-    if (locDrag.txn) store.commitTxn()
+    const d = locDrag
+    if (d.txn) store.commitTxn()
     locDrag = null
+    // 触摸轻点指针：抬起才选中弹面板；拖过则不弹
+    if (!d.moved && d.touch) store.select({ kind: 'location', id: d.id })
   }
 }
 

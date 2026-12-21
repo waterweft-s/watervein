@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useNovelStore } from '../store'
 import type { EventItem, PersonItem } from '../types'
 import { clamp, initialOf } from '../lib/utils'
+import { usePinch } from '../lib/pinch'
 
 const store = useNovelStore()
 const rootEl = ref<HTMLElement | null>(null)
@@ -19,6 +20,34 @@ const panY = ref(0)
 
 const viewW = ref(1000)
 const viewH = ref(640)
+
+/* ---------------- 双指捏合缩放 / 平移（同时作用于横轴与泳道高度） ---------------- */
+let pinchBase: { zoomX: number; zoomY: number; panX: number; panY: number } | null = null
+const pinch = usePinch(rootEl, {
+  onStart: () => {
+    pinchBase = { zoomX: zoomX.value, zoomY: zoomY.value, panX: panX.value, panY: panY.value }
+    cancelInteractions()
+  },
+  onMove: (p) => {
+    const base = pinchBase
+    const rect = rootEl.value?.getBoundingClientRect()
+    if (!base || !rect) return
+    const nx = clamp(base.zoomX * p.scale, 0.35, 3)
+    const ny = clamp(base.zoomY * p.scale, 0.4, 2.4)
+    const sx = p.startClientX - rect.left
+    const sy = p.startClientY - rect.top
+    const cx = p.clientX - rect.left
+    const cy = p.clientY - rect.top
+    const worldX = (sx - PAD_LEFT - base.panX) / base.zoomX
+    panX.value = cx - PAD_LEFT - worldX * nx
+    zoomX.value = nx
+    const midBase = (viewH.value - AXIS_H) / 2
+    const worldY = (sy - midBase - base.panY) / base.zoomY
+    const centerY = cy - worldY * ny
+    panY.value = centerY - midBase
+    zoomY.value = ny
+  },
+})
 
 const content = computed(() => store.content)
 const persons = computed(() => content.value?.persons ?? [])
@@ -247,9 +276,28 @@ const popInfo = computed(() => {
   }
 })
 
+let nodePress: { id: string; pointerId: number; startX: number; startY: number } | null = null
+const NODE_SLOP = 10
+
+function cancelInteractions(): void {
+  nodePress = null
+  if (labelDrag) {
+    if (labelDrag.txn) store.commitTxn()
+    labelDrag = null
+  }
+  panState = null
+  hoverId.value = null
+}
+
 function onNodeDown(e: PointerEvent, n: ChartNode): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
+  if (e.pointerType === 'touch') {
+    // 触摸：等抬起判轻点，拖动/缩放不弹面板
+    nodePress = { id: n.ev.id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY }
+    return
+  }
   store.select({ kind: 'event', id: n.ev.id })
 }
 
@@ -301,11 +349,15 @@ interface LabelDrag {
   origY: number
   moved: boolean
   txn: boolean
+  touch: boolean
+  selected: boolean
 }
 let labelDrag: LabelDrag | null = null
+const TOUCH_SLOP = 10
 
 function onBackgroundDown(e: PointerEvent): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   const target = e.target as Element
   if (target.closest('.cl-label, .cl-node, .cl-tools')) return
   panState = {
@@ -319,8 +371,11 @@ function onBackgroundDown(e: PointerEvent): void {
 
 function onLabelDown(e: PointerEvent, lane: Lane): void {
   if (e.button !== 0) return
+  if (pinch.locked.value) return
   e.stopPropagation()
-  store.select({ kind: 'person', id: lane.person.id })
+  const touch = e.pointerType === 'touch'
+  // 触摸：上下拖动只调整泳道高度，不弹面板；轻点抬起时才选中并弹出面板
+  if (!touch) store.select({ kind: 'person', id: lane.person.id })
   labelDrag = {
     id: lane.person.id,
     startX: e.clientX,
@@ -328,10 +383,19 @@ function onLabelDown(e: PointerEvent, lane: Lane): void {
     origY: lane.y,
     moved: false,
     txn: false,
+    touch,
+    selected: !touch,
   }
 }
 
 function onPointerMove(e: PointerEvent): void {
+  if (pinch.locked.value) return
+  if (nodePress) {
+    if (nodePress.pointerId === e.pointerId && Math.hypot(e.clientX - nodePress.startX, e.clientY - nodePress.startY) > NODE_SLOP) {
+      nodePress = null
+    }
+    return
+  }
   if (panState) {
     const dx = e.clientX - panState.startX
     const dy = e.clientY - panState.startY
@@ -344,8 +408,13 @@ function onPointerMove(e: PointerEvent): void {
   if (labelDrag) {
     const dy = e.clientY - labelDrag.startY
     if (!labelDrag.moved) {
-      if (Math.abs(dy) < 3) return
+      const slop = labelDrag.touch ? TOUCH_SLOP : 3
+      if (Math.abs(dy) < slop) return
       labelDrag.moved = true
+      if (!labelDrag.selected) {
+        labelDrag.selected = true
+        store.select({ kind: 'person', id: labelDrag.id }, { openInspector: false })
+      }
     }
     if (!labelDrag.txn) {
       store.beginTxn()
@@ -357,13 +426,23 @@ function onPointerMove(e: PointerEvent): void {
 }
 
 function onPointerUp(): void {
+  if (pinch.locked.value) return
+  if (nodePress) {
+    const p = nodePress
+    nodePress = null
+    store.select({ kind: 'event', id: p.id })
+    return
+  }
   if (panState) {
     if (!panState.moved) store.clearSelection()
     panState = null
   }
   if (labelDrag) {
-    if (labelDrag.txn) store.commitTxn()
+    const d = labelDrag
+    if (d.txn) store.commitTxn()
     labelDrag = null
+    // 触摸轻点人物名：抬起时才选中弹面板；拖过则不弹
+    if (!d.moved && d.touch) store.select({ kind: 'person', id: d.id })
   }
 }
 
@@ -394,6 +473,7 @@ onUnmounted(() => {
   if (labelDrag?.txn) store.commitTxn()
   labelDrag = null
   panState = null
+  nodePress = null
 })
 
 /** 所有泳道统一蓝色系：主角用饱和深蓝，其余在蓝～靛之间轮换 */

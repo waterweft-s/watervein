@@ -2972,3 +2972,117 @@ select.input {
     max-width: 76px;
   }
 }
+
+/* ============================================================
+   移动端手势与拖拽增强
+   ============================================================ */
+
+/* 侧边栏人物拖到画布时跟随手指的浮影 */
+.lib-drag-ghost {
+  position: fixed;
+  z-index: 900;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+  opacity: 0.94;
+  white-space: nowrap;
+}
+
+.lib-drag-ghost .lib-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+
+.lib-drag-name {
+  font-size: 12.5px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* 长按事件进入移动状态时的反馈 */
+.canvas-event.long-press {
+  cursor: grabbing;
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-lg);
+}
+
+.ev-resize {
+  z-index: 6;
+}
+
+@media (max-width: 820px) {
+  /* 侧边栏收窄，少挡画布 */
+  .sidebar {
+    width: min(68vw, 258px) !important;
+  }
+
+  .library-item {
+    touch-action: pan-y;
+  }
+
+  /* 手指友好的缩放手柄与端口 */
+  .ev-resize {
+    width: 28px;
+    height: 28px;
+    border-radius: 0 0 11px 0;
+    opacity: 0.9;
+    background: linear-gradient(
+      135deg,
+      transparent 0 50%,
+      var(--border-strong) 50% 58%,
+      transparent 58% 66%,
+      var(--border-strong) 66% 74%,
+      transparent 74% 82%,
+      var(--border-strong) 82% 90%,
+      transparent 90%
+    );
+  }
+
+  .canvas-event.selected .ev-resize,
+  .ev-resize:active {
+    background: linear-gradient(
+      135deg,
+      transparent 0 50%,
+      var(--accent) 50% 58%,
+      transparent 58% 66%,
+      var(--accent) 66% 74%,
+      transparent 74% 82%,
+      var(--accent) 82% 90%,
+      transparent 90%
+    );
+  }
+
+  .ev-port {
+    width: 20px;
+    height: 20px;
+  }
+
+  .ev-port-in {
+    left: -11px;
+  }
+
+  .ev-port-out {
+    right: -11px;
+  }
+
+  .canvas-event {
+    cursor: default;
+  }
+}
+
+@media (max-width: 820px) {
+  /* 侧栏人物右侧拖拽手柄：加大触摸范围并禁用浏览器手势，避免拖到一半被滚动取消 */
+  .drag-grip {
+    touch-action: none;
+    padding: 8px 7px;
+    margin: -8px -4px -8px 0;
+    font-size: 15px;
+  }
+}
