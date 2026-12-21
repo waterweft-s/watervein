@@ -107,20 +107,50 @@ function pad(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-function onExport(): void {
-  const json = store.exportJson()
-  const d = new Date()
-  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`
+function safeFileName(name: string): string {
+  return name.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || '小说'
+}
+
+function downloadJson(json: string, fileName: string): void {
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `水脉-备份-${stamp}.json`
+  a.download = fileName
   document.body.appendChild(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-  store.toast('已导出全部小说备份')
+}
+
+/** 导出当前正在看的这本小说（只含这一本，换浏览器导入后打开的就是它） */
+function onExport(): void {
+  const novel = store.currentNovel
+  if (!novel) {
+    store.toast('没有可导出的小说')
+    return
+  }
+  const d = new Date()
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`
+  try {
+    downloadJson(store.exportJson(novel.id), `水脉-${safeFileName(novel.title)}-${stamp}.json`)
+    store.toast(`已导出《${novel.title}》`)
+  } catch (err) {
+    store.toast(err instanceof Error ? err.message : '导出失败')
+  }
+}
+
+/** 整库备份：导出全部小说 */
+function onExportAll(): void {
+  menuOpen.value = false
+  const d = new Date()
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`
+  try {
+    downloadJson(store.exportAllJson(), `水脉-全部小说备份-${stamp}.json`)
+    store.toast(`已导出全部 ${store.novels.length} 部小说`)
+  } catch (err) {
+    store.toast(err instanceof Error ? err.message : '导出失败')
+  }
 }
 
 onMounted(() => document.addEventListener('pointerdown', onDocPointerDown))
@@ -175,6 +205,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
           <div class="novel-menu-divider"></div>
           <button type="button" class="novel-menu-action" @click="onNewNovel">＋ 新建小说</button>
           <button type="button" class="novel-menu-action" @click="onRenameNovel">重命名当前小说</button>
+          <button type="button" class="novel-menu-action" @click="onExportAll">导出全部小说（整库备份）</button>
           <button type="button" class="novel-menu-action danger" @click="onDeleteNovel">删除当前小说</button>
         </div>
       </div>
@@ -260,10 +291,10 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
         重做
       </button>
       <span class="topbar-sep"></span>
-      <button type="button" class="tool-btn" title="从 JSON 备份导入小说" @click="onImportClick">
+      <button type="button" class="tool-btn" title="导入水脉导出的 JSON 文件（单本或整库备份）" @click="onImportClick">
         导入
       </button>
-      <button type="button" class="tool-btn" title="导出全部小说为 JSON 备份" @click="onExport">
+      <button type="button" class="tool-btn" title="导出当前小说为 JSON 文件（换浏览器导入后打开的就是这一本）" @click="onExport">
         导出
       </button>
       <button

@@ -1088,8 +1088,24 @@ export const useNovelStore = defineStore('novel', {
 
     /* ---------------- 导入 / 导出 ---------------- */
 
-    exportJson(): string {
+    /** 导出当前选中的小说（或指定 id 的小说）为单本 JSON；其他浏览器导入后直接打开的就是这一本 */
+    exportJson(novelId?: string): string {
       if (this.activeTxn) this.commitTxn()
+      const target = novelId ? this.novels.find((n) => n.id === novelId) : this.currentNovel
+      if (!target) throw new Error('没有可导出的小说')
+      const bundle: ExportBundle = {
+        format: 'watervein',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        novels: [target],
+      }
+      return JSON.stringify(bundle, null, 2)
+    },
+
+    /** 导出整库（全部小说）作为备份 */
+    exportAllJson(): string {
+      if (this.activeTxn) this.commitTxn()
+      if (!this.novels.length) throw new Error('没有可导出的小说')
       const bundle: ExportBundle = {
         format: 'watervein',
         version: 1,
@@ -1112,13 +1128,22 @@ export const useNovelStore = defineStore('novel', {
       this.commitTxn()
       const imported: Novel[] = parsed.novels.map((raw: any) => normalizeNovel(raw, true))
       if (!imported.length) throw new Error('备份里没有小说数据')
+      const titles = this.novels.map((n) => n.title)
+      const ids = new Set(this.novels.map((n) => n.id))
       for (const n of imported) {
-        n.title = uniqueName(n.title, this.novels.map((x) => x.title))
+        if (!n.id || ids.has(n.id)) n.id = uid('novel')
+        ids.add(n.id)
+        n.title = uniqueName(n.title, titles)
+        titles.push(n.title)
+        n.updatedAt = Date.now()
         this.novels.push(n)
       }
+      // 导入后直接打开导入的第一本（单本导出时就是刚导出的那一本）
       this.currentNovelId = imported[0].id
       this.selection = null
-      this.toast(`已导入 ${imported.length} 部小说`)
+      this.toast(
+        imported.length === 1 ? `已导入并打开《${imported[0].title}》` : `已导入 ${imported.length} 部小说，当前打开《${imported[0].title}》`,
+      )
       return imported.length
     },
   },
