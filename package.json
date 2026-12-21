@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "apk": "bash android/build.sh",
+    "apk:publish": "bash android/build.sh --publish"
   },
   "dependencies": {
     "pinia": "^4.1.1",
