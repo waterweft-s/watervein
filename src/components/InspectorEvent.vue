@@ -131,28 +131,6 @@ async function onDelete(): Promise<void> {
       <input ref="nameInputEl" v-model="ev.name" class="input" type="text" @focus="store.beginTxn()" @blur="commitName" />
     </label>
 
-    <div class="field">
-      <span class="field-label">底图</span>
-      <div class="ev-bg-editor">
-        <div class="ev-bg-preview" :class="{ empty: !ev.bgImage }">
-          <img v-if="ev.bgImage" :src="ev.bgImage" alt="事件底图" draggable="false" />
-          <span v-else>无底图</span>
-        </div>
-        <div class="avatar-actions">
-          <button type="button" class="btn btn-xs" :disabled="bgBusy" @click="bgInputEl?.click()">
-            {{ bgBusy ? '处理中…' : ev.bgImage ? '更换底图' : '上传底图' }}
-          </button>
-          <button v-if="ev.bgImage" type="button" class="btn btn-xs" @click="removeBg">移除</button>
-          <input ref="bgInputEl" type="file" accept="image/*" class="hidden-input" @change="onBgChange" />
-        </div>
-      </div>
-    </div>
-
-    <div class="field" title="该事件接出的因果线用这个颜色；没有底图时事件框也用这个颜色">
-      <span class="field-label">颜色</span>
-      <EventColorPicker :model-value="ev.color" @update:model-value="store.setEventColor(ev.id, $event)" />
-    </div>
-
     <label class="field">
       <span class="field-label">时间</span>
       <select ref="timeSelectEl" class="input" :value="ev.timePointId ?? ''" @change="onTimeSelect">
@@ -182,6 +160,28 @@ async function onDelete(): Promise<void> {
         @blur="store.commitTxn()"
       />
     </label>
+
+    <div class="field">
+      <span class="field-label">底图</span>
+      <div class="ev-bg-editor">
+        <div class="ev-bg-preview" :class="{ empty: !ev.bgImage }">
+          <img v-if="ev.bgImage" :src="ev.bgImage" alt="事件底图" draggable="false" />
+          <span v-else>无底图</span>
+        </div>
+        <div class="avatar-actions">
+          <button type="button" class="btn btn-xs" :disabled="bgBusy" @click="bgInputEl?.click()">
+            {{ bgBusy ? '处理中…' : ev.bgImage ? '更换底图' : '上传底图' }}
+          </button>
+          <button v-if="ev.bgImage" type="button" class="btn btn-xs" @click="removeBg">移除</button>
+          <input ref="bgInputEl" type="file" accept="image/*" class="hidden-input" @change="onBgChange" />
+        </div>
+      </div>
+    </div>
+
+    <div class="field" title="该事件接出的因果线用这个颜色；没有底图时事件框也用这个颜色">
+      <span class="field-label">颜色</span>
+      <EventColorPicker :model-value="ev.color" @update:model-value="store.setEventColor(ev.id, $event)" />
+    </div>
 
     <div v-if="ev.participants.length" class="inspector-note">
       已包含 {{ ev.participants.length }} 位人物。点击画布事件里的人物副本，可为 TA 单独填写「在本事件中的表现」。

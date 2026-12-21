@@ -48,11 +48,6 @@ async function onDelete(): Promise<void> {
       <input ref="nameInputEl" v-model="loc.name" class="input" type="text" @focus="store.beginTxn()" @blur="commitName" />
     </label>
 
-    <div class="field" title="地图线上指针图标的颜色">
-      <span class="field-label">指针颜色</span>
-      <EventColorPicker :model-value="loc.color" @update:model-value="store.setLocationColor(loc.id, $event)" />
-    </div>
-
     <label class="field">
       <span class="field-label">描述</span>
       <textarea
@@ -64,6 +59,11 @@ async function onDelete(): Promise<void> {
         @blur="store.commitTxn()"
       />
     </label>
+
+    <div class="field" title="地图线上指针图标的颜色">
+      <span class="field-label">指针颜色</span>
+      <EventColorPicker :model-value="loc.color" @update:model-value="store.setLocationColor(loc.id, $event)" />
+    </div>
 
     <div class="inspector-note">在地图线里直接拖动指针摆放；鼠标移到指针上会展开其中的事件。</div>
 

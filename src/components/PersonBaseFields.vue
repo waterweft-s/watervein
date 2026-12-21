@@ -80,29 +80,6 @@ function onRoleSelect(e: Event): void {
 </script>
 
 <template>
-  <div class="field">
-    <span class="field-label">头像</span>
-    <div class="avatar-editor">
-      <span class="avatar-preview" :style="{ background: person.color }">
-        <img v-if="person.avatar" :src="person.avatar" alt="人物头像" draggable="false" />
-        <template v-else>{{ initialOf(person.name) }}</template>
-      </span>
-      <div class="avatar-actions">
-        <button type="button" class="btn btn-xs" :disabled="avatarBusy" @click="avatarInputEl?.click()">
-          {{ avatarBusy ? '处理中…' : person.avatar ? '更换头像' : '上传头像' }}
-        </button>
-        <button v-if="person.avatar" type="button" class="btn btn-xs" @click="removeAvatar">移除</button>
-        <input
-          ref="avatarInputEl"
-          type="file"
-          accept="image/*"
-          class="hidden-input"
-          @change="onAvatarChange"
-        />
-      </div>
-    </div>
-  </div>
-
   <label class="field">
     <span class="field-label">名字 <em>*</em></span>
     <input
@@ -112,6 +89,18 @@ function onRoleSelect(e: Event): void {
       type="text"
       @focus="store.beginTxn()"
       @blur="commitName"
+    />
+  </label>
+
+  <label class="field">
+    <span class="field-label">描述</span>
+    <textarea
+      v-model="person.description"
+      class="input"
+      rows="4"
+      placeholder="外貌、性格、动机、秘密……"
+      @focus="store.beginTxn()"
+      @blur="store.commitTxn()"
     />
   </label>
 
@@ -147,15 +136,26 @@ function onRoleSelect(e: Event): void {
     />
   </label>
 
-  <label class="field">
-    <span class="field-label">描述</span>
-    <textarea
-      v-model="person.description"
-      class="input"
-      rows="4"
-      placeholder="外貌、性格、动机、秘密……"
-      @focus="store.beginTxn()"
-      @blur="store.commitTxn()"
-    />
-  </label>
+  <div class="field">
+    <span class="field-label">头像</span>
+    <div class="avatar-editor">
+      <span class="avatar-preview" :style="{ background: person.color }">
+        <img v-if="person.avatar" :src="person.avatar" alt="人物头像" draggable="false" />
+        <template v-else>{{ initialOf(person.name) }}</template>
+      </span>
+      <div class="avatar-actions">
+        <button type="button" class="btn btn-xs" :disabled="avatarBusy" @click="avatarInputEl?.click()">
+          {{ avatarBusy ? '处理中…' : person.avatar ? '更换头像' : '上传头像' }}
+        </button>
+        <button v-if="person.avatar" type="button" class="btn btn-xs" @click="removeAvatar">移除</button>
+        <input
+          ref="avatarInputEl"
+          type="file"
+          accept="image/*"
+          class="hidden-input"
+          @change="onAvatarChange"
+        />
+      </div>
+    </div>
+  </div>
 </template>
