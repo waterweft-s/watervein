@@ -1,0 +1,1345 @@
+{
+  "format": "watervein",
+  "version": 1,
+  "exportedAt": "2026-12-21T00:00:00.000Z",
+  "novels": [
+    {
+      "id": "sample-sanguo",
+      "title": "三国演义（示例）",
+      "createdAt": 1766220000000,
+      "updatedAt": 1766220000000,
+      "mapImage": null,
+      "content": {
+        "roles": [
+          "主角",
+          "配角",
+          "反派",
+          "BOSS"
+        ],
+        "timePoints": [
+          {
+            "id": "t1",
+            "name": "184 黄巾起义 · 桃园结义",
+            "value": 1,
+            "gapBefore": null
+          },
+          {
+            "id": "t2",
+            "name": "190 群雄讨董",
+            "value": 2,
+            "gapBefore": null
+          },
+          {
+            "id": "t3",
+            "name": "192 连环计 · 董卓伏诛",
+            "value": 3,
+            "gapBefore": null
+          },
+          {
+            "id": "t4",
+            "name": "194–196 徐州之争",
+            "value": 4,
+            "gapBefore": null
+          },
+          {
+            "id": "t5",
+            "name": "198 白门楼",
+            "value": 5,
+            "gapBefore": null
+          },
+          {
+            "id": "t6",
+            "name": "199 许都 · 煮酒论英雄",
+            "value": 6,
+            "gapBefore": null
+          },
+          {
+            "id": "t7",
+            "name": "200 官渡之战",
+            "value": 7,
+            "gapBefore": null
+          },
+          {
+            "id": "t8",
+            "name": "207 三顾茅庐",
+            "value": 8,
+            "gapBefore": null
+          },
+          {
+            "id": "t9",
+            "name": "208 长坂坡 · 赤壁之战",
+            "value": 9,
+            "gapBefore": null
+          },
+          {
+            "id": "t10",
+            "name": "214 刘备入蜀 · 汉中称王",
+            "value": 10,
+            "gapBefore": null
+          },
+          {
+            "id": "t11",
+            "name": "219 水淹七军 · 败走麦城",
+            "value": 11,
+            "gapBefore": null
+          },
+          {
+            "id": "t12",
+            "name": "222 夷陵之战 · 白帝托孤",
+            "value": 12,
+            "gapBefore": null
+          },
+          {
+            "id": "t13",
+            "name": "228–234 六出祁山 · 五丈原",
+            "value": 13,
+            "gapBefore": null
+          },
+          {
+            "id": "t14",
+            "name": "263–280 九伐中原 · 三分归晋",
+            "value": 14,
+            "gapBefore": null
+          }
+        ],
+        "persons": [
+          {
+            "id": "p1",
+            "name": "刘备",
+            "role": "主角",
+            "identity": "蜀汉昭烈帝",
+            "faction": "蜀汉",
+            "description": "涿郡织席贩履出身，桃园结义起兵；三顾茅庐得卧龙，联吴抗曹取荆益，终成三分帝业。为报关羽之仇伐吴，败于夷陵，白帝城托孤。",
+            "color": "#3f86c9",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p2",
+            "name": "关羽",
+            "role": "主角",
+            "identity": "汉寿亭侯 · 前将军",
+            "faction": "蜀汉",
+            "description": "桃园结义二哥。温酒斩华雄、白马斩颜良、过五关斩六将；镇守荆州，水淹七军威震华夏，终因大意失荆州，败走麦城遇害。",
+            "color": "#3f9a7a",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p3",
+            "name": "张飞",
+            "role": "主角",
+            "identity": "车骑将军",
+            "faction": "蜀汉",
+            "description": "桃园结义三弟。虎牢关战吕布，长坂桥一声断喝退曹军；性烈嗜酒，为部将范疆、张达所害。",
+            "color": "#c98a2e",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p4",
+            "name": "诸葛亮",
+            "role": "主角",
+            "identity": "卧龙 · 蜀汉丞相",
+            "faction": "蜀汉",
+            "description": "刘备三顾茅庐请出，隆中对定三分大计；赤壁联吴破曹，治理益州，白帝托孤后六出祁山，星落五丈原。",
+            "color": "#2a8f9e",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p5",
+            "name": "赵云",
+            "role": "配角",
+            "identity": "常胜将军 · 翊军将军",
+            "faction": "蜀汉",
+            "description": "长坂坡七进七出救回阿斗，汉水空营退曹军；一生谨慎忠诚，寿终善终。",
+            "color": "#5b8fc7",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p6",
+            "name": "曹操",
+            "role": "反派",
+            "identity": "魏武帝 · 丞相",
+            "faction": "曹魏",
+            "description": "治世之能臣，乱世之奸雄。挟天子以令诸侯，官渡破袁绍统一北方，赤壁受挫，奠定曹魏基业。",
+            "color": "#b4483f",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p7",
+            "name": "孙权",
+            "role": "配角",
+            "identity": "吴大帝",
+            "faction": "东吴",
+            "description": "承父兄基业据有江东，赤壁联刘抗曹，后遣吕蒙袭取荆州；晚年称帝，与魏蜀鼎足三分。",
+            "color": "#7a6bb5",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p8",
+            "name": "周瑜",
+            "role": "配角",
+            "identity": "东吴大都督",
+            "faction": "东吴",
+            "description": "江东儒将，赤壁火攻大破曹军；与诸葛亮斗智屡落下风，取荆州未果，英年早逝。",
+            "color": "#4c9a6a",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p9",
+            "name": "吕布",
+            "role": "BOSS",
+            "identity": "温侯",
+            "faction": "群雄",
+            "description": "人中吕布，马中赤兔。虎牢关独战刘关张，辕门射戟；勇冠三军却反复无常，白门楼兵败被缢。",
+            "color": "#a95b8f",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p10",
+            "name": "董卓",
+            "role": "反派",
+            "identity": "相国 · 太师",
+            "faction": "董卓",
+            "description": "率西凉军入京废立天子，专权残暴；中王允连环计，为吕布所杀。",
+            "color": "#8a6a4a",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p11",
+            "name": "司马懿",
+            "role": "反派",
+            "identity": "大将军 · 晋宣帝",
+            "faction": "曹魏",
+            "description": "多谋善忍，拒守五丈原拖死诸葛亮；高平陵之变夺权，为司马氏代魏铺路。",
+            "color": "#9a7a3f",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p12",
+            "name": "姜维",
+            "role": "配角",
+            "identity": "蜀汉大将军",
+            "faction": "蜀汉",
+            "description": "诸葛亮衣钵传人，继志九伐中原，独撑危局；邓艾偷渡阴平后诈降图复国，事泄殉国。",
+            "color": "#3f86c9",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p13",
+            "name": "袁绍",
+            "role": "反派",
+            "identity": "大将军 · 冀州牧",
+            "faction": "袁绍",
+            "description": "四世三公，据冀青幽并四州。官渡之战刚愎自用、乌巢粮草被烧而大败，不久病亡。",
+            "color": "#b062b0",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p14",
+            "name": "貂蝉",
+            "role": "配角",
+            "identity": "王允府歌伎",
+            "faction": "长安",
+            "description": "演义虚构人物，王允义女。连环计中离间董卓、吕布，事成后归隐。",
+            "color": "#c0674f",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p15",
+            "name": "邓艾",
+            "role": "配角",
+            "identity": "征西将军",
+            "faction": "曹魏",
+            "description": "善用兵，偷渡阴平直取成都，迫使刘禅出降；居功自傲，旋为钟会诬陷所害。",
+            "color": "#5b8fc7",
+            "avatar": null,
+            "chartY": null
+          },
+          {
+            "id": "p16",
+            "name": "司马炎",
+            "role": "配角",
+            "identity": "晋武帝",
+            "faction": "西晋",
+            "description": "司马昭之子，代魏建晋；太康元年灭吴，三分归于一统。",
+            "color": "#7a6bb5",
+            "avatar": null,
+            "chartY": null
+          }
+        ],
+        "locations": [
+          {
+            "id": "l1",
+            "name": "涿郡",
+            "description": "刘备家乡，桃园结义之地。",
+            "color": "#3f9a7a",
+            "eventLine": {
+              "x": 40,
+              "y": 1430
+            },
+            "map": {
+              "x": 70,
+              "y": 80,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l2",
+            "name": "虎牢关",
+            "description": "洛阳东门户，三英战吕布之处。",
+            "color": "#b4483f",
+            "eventLine": {
+              "x": 195,
+              "y": 1430
+            },
+            "map": {
+              "x": 400,
+              "y": 80,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l3",
+            "name": "长安",
+            "description": "东汉西都，董卓迁都于此，连环计收场。",
+            "color": "#8a6a4a",
+            "eventLine": {
+              "x": 350,
+              "y": 1430
+            },
+            "map": {
+              "x": 730,
+              "y": 80,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l4",
+            "name": "下邳",
+            "description": "吕布最后的据点，白门楼所在。",
+            "color": "#a95b8f",
+            "eventLine": {
+              "x": 505,
+              "y": 1430
+            },
+            "map": {
+              "x": 1060,
+              "y": 80,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l5",
+            "name": "许都",
+            "description": "曹操迎汉献帝都此，煮酒论英雄。",
+            "color": "#3f86c9",
+            "eventLine": {
+              "x": 660,
+              "y": 1430
+            },
+            "map": {
+              "x": 70,
+              "y": 265,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l6",
+            "name": "官渡",
+            "description": "袁曹决战之地。",
+            "color": "#b4483f",
+            "eventLine": {
+              "x": 815,
+              "y": 1430
+            },
+            "map": {
+              "x": 400,
+              "y": 265,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l7",
+            "name": "隆中",
+            "description": "襄阳城西，诸葛亮躬耕草庐。",
+            "color": "#2a8f9e",
+            "eventLine": {
+              "x": 970,
+              "y": 1430
+            },
+            "map": {
+              "x": 730,
+              "y": 265,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l8",
+            "name": "长坂坡",
+            "description": "当阳长坂，赵云救主之地。",
+            "color": "#5b8fc7",
+            "eventLine": {
+              "x": 1125,
+              "y": 1430
+            },
+            "map": {
+              "x": 1060,
+              "y": 265,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l9",
+            "name": "赤壁",
+            "description": "长江赤壁，孙刘联军火烧曹军。",
+            "color": "#c0674f",
+            "eventLine": {
+              "x": 40,
+              "y": 1500
+            },
+            "map": {
+              "x": 70,
+              "y": 450,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l10",
+            "name": "成都",
+            "description": "益州治所，刘备称帝建蜀汉。",
+            "color": "#3f9a7a",
+            "eventLine": {
+              "x": 195,
+              "y": 1500
+            },
+            "map": {
+              "x": 400,
+              "y": 450,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l11",
+            "name": "荆州 · 樊城",
+            "description": "关羽北伐、水淹七军与败走麦城之地。",
+            "color": "#c98a2e",
+            "eventLine": {
+              "x": 350,
+              "y": 1500
+            },
+            "map": {
+              "x": 730,
+              "y": 450,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l12",
+            "name": "夷陵",
+            "description": "刘备伐吴连营七百里，为陆逊火攻所破。",
+            "color": "#b4483f",
+            "eventLine": {
+              "x": 505,
+              "y": 1500
+            },
+            "map": {
+              "x": 1060,
+              "y": 450,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l13",
+            "name": "白帝城",
+            "description": "刘备兵败后托孤诸葛亮之处。",
+            "color": "#7a6bb5",
+            "eventLine": {
+              "x": 660,
+              "y": 1500
+            },
+            "map": {
+              "x": 70,
+              "y": 635,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l14",
+            "name": "五丈原",
+            "description": "渭水之滨，诸葛亮最后一次北伐屯兵处。",
+            "color": "#7a6bb5",
+            "eventLine": {
+              "x": 815,
+              "y": 1500
+            },
+            "map": {
+              "x": 400,
+              "y": 635,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l15",
+            "name": "洛阳",
+            "description": "曹魏都城，司马炎代魏建晋、三分归晋之地。",
+            "color": "#9a7a3f",
+            "eventLine": {
+              "x": 970,
+              "y": 1500
+            },
+            "map": {
+              "x": 730,
+              "y": 635,
+              "width": 300,
+              "height": 150
+            }
+          },
+          {
+            "id": "l16",
+            "name": "祁山",
+            "description": "诸葛亮北伐大本营，六出祁山进退之地。",
+            "color": "#2a8f9e",
+            "eventLine": {
+              "x": 1125,
+              "y": 1500
+            },
+            "map": {
+              "x": 1060,
+              "y": 635,
+              "width": 300,
+              "height": 150
+            }
+          }
+        ],
+        "events": [
+          {
+            "id": "e1",
+            "name": "桃园结义",
+            "description": "刘备、关羽、张飞在涿郡桃园祭告天地，结为异姓兄弟，招兵买马讨伐黄巾。",
+            "timePointId": "t1",
+            "locationId": "l1",
+            "bgImage": null,
+            "color": "#3f9a7a",
+            "eventLine": {
+              "x": 40,
+              "y": 50,
+              "width": 250,
+              "height": 150
+            },
+            "participants": [
+              {
+                "id": "pt1",
+                "personId": "p1",
+                "note": "与关羽、张飞结为异姓兄弟，立誓同心协力、救困扶危",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt2",
+                "personId": "p2",
+                "note": "桃园结义，尊刘备为兄",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt3",
+                "personId": "p3",
+                "note": "变卖家财招募乡勇，随兄起兵",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e2",
+            "name": "群雄讨董",
+            "description": "十八路诸侯会盟讨伐董卓；关羽温酒斩华雄，刘关张三英战吕布于虎牢关。",
+            "timePointId": "t2",
+            "locationId": "l2",
+            "bgImage": null,
+            "color": "#b4483f",
+            "eventLine": {
+              "x": 320,
+              "y": 50,
+              "width": 250,
+              "height": 200
+            },
+            "participants": [
+              {
+                "id": "pt4",
+                "personId": "p13",
+                "note": "作为十八路诸侯盟主，号令讨董",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt5",
+                "personId": "p6",
+                "note": "奋武将军，首倡义兵，率军追击董卓",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt6",
+                "personId": "p2",
+                "note": "温酒斩华雄，一战成名",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt7",
+                "personId": "p1",
+                "note": "与关羽、张飞虎牢关合战吕布",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt8",
+                "personId": "p3",
+                "note": "持丈八蛇矛助战虎牢关",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt9",
+                "personId": "p9",
+                "note": "虎牢关独战刘关张三人，力战而退",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e3",
+            "name": "连环计 · 董卓伏诛",
+            "description": "王允以义女貂蝉行连环计，离间董卓与吕布；吕布于凤仪亭后弑董卓。",
+            "timePointId": "t3",
+            "locationId": "l3",
+            "bgImage": null,
+            "color": "#b062b0",
+            "eventLine": {
+              "x": 600,
+              "y": 50,
+              "width": 250,
+              "height": 170
+            },
+            "participants": [
+              {
+                "id": "pt10",
+                "personId": "p10",
+                "note": "废立天子、迁都长安，专权残暴，中计为吕布所杀",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt11",
+                "personId": "p14",
+                "note": "王允义女，周旋于董卓、吕布之间，离间二人",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt12",
+                "personId": "p9",
+                "note": "受连环计挑拨，与董卓反目，亲手诛杀董卓",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e4",
+            "name": "三让徐州",
+            "description": "陶谦三让徐州牧，刘备推辞后领之；后吕布趁刘备征袁术之机袭取徐州。",
+            "timePointId": "t4",
+            "locationId": "l4",
+            "bgImage": null,
+            "color": "#c98a2e",
+            "eventLine": {
+              "x": 880,
+              "y": 50,
+              "width": 250,
+              "height": 170
+            },
+            "participants": [
+              {
+                "id": "pt13",
+                "personId": "p1",
+                "note": "受陶谦三让，领徐州牧",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt14",
+                "personId": "p3",
+                "note": "奉命守徐州，鞭打部将曹豹，曹豹引吕布入城",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt15",
+                "personId": "p9",
+                "note": "趁刘备出征，袭取徐州",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e5",
+            "name": "白门楼殒命",
+            "description": "曹操水淹下邳，吕布兵败被擒；刘备进言，吕布于白门楼被缢杀。",
+            "timePointId": "t5",
+            "locationId": "l4",
+            "bgImage": null,
+            "color": "#a95b8f",
+            "eventLine": {
+              "x": 880,
+              "y": 310,
+              "width": 250,
+              "height": 170
+            },
+            "participants": [
+              {
+                "id": "pt16",
+                "personId": "p9",
+                "note": "兵败被擒，乞降未果，白门楼被缢杀",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt17",
+                "personId": "p6",
+                "note": "亲征吕布，下令处死",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt18",
+                "personId": "p1",
+                "note": "在侧进言，提醒曹操不可留吕布",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e6",
+            "name": "煮酒论英雄",
+            "description": "刘备寄居许都，曹操青梅煮酒与之纵论天下英雄，刘备借惊雷掩饰志向。",
+            "timePointId": "t6",
+            "locationId": "l5",
+            "bgImage": null,
+            "color": "#3f86c9",
+            "eventLine": {
+              "x": 600,
+              "y": 310,
+              "width": 250,
+              "height": 150
+            },
+            "participants": [
+              {
+                "id": "pt19",
+                "personId": "p6",
+                "note": "与刘备煮酒论英雄，直指“天下英雄唯使君与操耳”",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt20",
+                "personId": "p1",
+                "note": "闻雷失箸，借机掩饰，暂避曹操猜忌",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e7",
+            "name": "官渡之战",
+            "description": "曹操以少胜多，火烧乌巢粮草，大破袁绍七十万大军，奠定统一北方基础。",
+            "timePointId": "t7",
+            "locationId": "l6",
+            "bgImage": null,
+            "color": "#b4483f",
+            "eventLine": {
+              "x": 320,
+              "y": 310,
+              "width": 250,
+              "height": 180
+            },
+            "participants": [
+              {
+                "id": "pt21",
+                "personId": "p6",
+                "note": "以少胜多，奇袭乌巢烧粮，大破袁军",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt22",
+                "personId": "p13",
+                "note": "兵多粮足却刚愎自用，不听许攸之策，大败",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt23",
+                "personId": "p2",
+                "note": "白马之战万军之中斩颜良，解白马之围",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e8",
+            "name": "三顾茅庐",
+            "description": "刘备三顾隆中草庐，诸葛亮提出隆中对，出山辅佐刘备。",
+            "timePointId": "t8",
+            "locationId": "l7",
+            "bgImage": null,
+            "color": "#2a8f9e",
+            "eventLine": {
+              "x": 40,
+              "y": 310,
+              "width": 250,
+              "height": 150
+            },
+            "participants": [
+              {
+                "id": "pt24",
+                "personId": "p1",
+                "note": "三次登门，诚心请卧龙出山",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt25",
+                "personId": "p4",
+                "note": "隆中对策，定三分天下之计",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt26",
+                "personId": "p2",
+                "note": "随兄长同行",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt27",
+                "personId": "p3",
+                "note": "初时不耐，后敬服孔明",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e9",
+            "name": "长坂坡救主",
+            "description": "曹操南下追袭刘备，赵云单骑冲阵救回阿斗，张飞据长坂桥断喝退敌。",
+            "timePointId": "t9",
+            "locationId": "l8",
+            "bgImage": null,
+            "color": "#5b8fc7",
+            "eventLine": {
+              "x": 40,
+              "y": 570,
+              "width": 250,
+              "height": 165
+            },
+            "participants": [
+              {
+                "id": "pt28",
+                "personId": "p5",
+                "note": "七进七出，怀抱阿斗冲破曹军重围",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt29",
+                "personId": "p3",
+                "note": "据桥断喝，曹军无人敢近",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt30",
+                "personId": "p1",
+                "note": "乱军中与妻儿失散，幸得赵云救回",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e10",
+            "name": "赤壁之战",
+            "description": "诸葛亮舌战群儒促成孙刘联盟，周瑜施苦肉计、连环计，黄盖火烧赤壁，曹军大败。",
+            "timePointId": "t9",
+            "locationId": "l9",
+            "bgImage": null,
+            "color": "#c0674f",
+            "eventLine": {
+              "x": 320,
+              "y": 570,
+              "width": 250,
+              "height": 205
+            },
+            "participants": [
+              {
+                "id": "pt31",
+                "personId": "p4",
+                "note": "舌战群儒、草船借箭、借东风，促成火攻",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt32",
+                "personId": "p8",
+                "note": "拜大都督，与黄盖定苦肉计、火攻破曹",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt33",
+                "personId": "p7",
+                "note": "决意抗曹，授周瑜兵权",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt34",
+                "personId": "p6",
+                "note": "中连环计，铁索连舟，被火攻大败北归",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e11",
+            "name": "刘备入蜀 · 汉中称王",
+            "description": "刘备取益州、定成都；后夺汉中，进位汉中王。",
+            "timePointId": "t10",
+            "locationId": "l10",
+            "bgImage": null,
+            "color": "#3f9a7a",
+            "eventLine": {
+              "x": 600,
+              "y": 570,
+              "width": 250,
+              "height": 180
+            },
+            "participants": [
+              {
+                "id": "pt35",
+                "personId": "p1",
+                "note": "领军入蜀取成都，后又取汉中，进位汉中王",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt36",
+                "personId": "p4",
+                "note": "坐镇后方，足兵足食",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt37",
+                "personId": "p5",
+                "note": "汉水空营退曹，助取汉中",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt38",
+                "personId": "p2",
+                "note": "留镇荆州，独当一面",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e12",
+            "name": "水淹七军",
+            "description": "关羽北伐樊城，借汉水暴涨水淹七军，擒于禁、斩庞德，威震华夏。",
+            "timePointId": "t11",
+            "locationId": "l11",
+            "bgImage": null,
+            "color": "#c98a2e",
+            "eventLine": {
+              "x": 880,
+              "y": 570,
+              "width": 250,
+              "height": 165
+            },
+            "participants": [
+              {
+                "id": "pt39",
+                "personId": "p2",
+                "note": "水淹七军擒于禁斩庞德，兵锋直逼许都",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e13",
+            "name": "败走麦城",
+            "description": "吕蒙白衣渡江袭取荆州，关羽退守麦城，突围时被吴军所擒，父子遇害。",
+            "timePointId": "t11",
+            "locationId": "l11",
+            "bgImage": null,
+            "color": "#b4483f",
+            "eventLine": {
+              "x": 880,
+              "y": 830,
+              "width": 250,
+              "height": 175
+            },
+            "participants": [
+              {
+                "id": "pt40",
+                "personId": "p2",
+                "note": "失荆州，退守麦城，突围被擒，父子殉义",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt41",
+                "personId": "p7",
+                "note": "用吕蒙之计袭取荆州，孙刘联盟破裂",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e14",
+            "name": "夷陵之战",
+            "description": "刘备为关羽报仇亲征东吴，连营七百里，被陆逊火攻大破。",
+            "timePointId": "t12",
+            "locationId": "l12",
+            "bgImage": null,
+            "color": "#c0523f",
+            "eventLine": {
+              "x": 600,
+              "y": 830,
+              "width": 250,
+              "height": 180
+            },
+            "participants": [
+              {
+                "id": "pt42",
+                "personId": "p1",
+                "note": "亲率大军伐吴，连营七百里，被火烧连营大败",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt43",
+                "personId": "p7",
+                "note": "拜陆逊为大都督，火攻大破蜀军",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e15",
+            "name": "白帝城托孤",
+            "description": "刘备病重白帝城，托孤于诸葛亮，嘱其辅佐刘禅。",
+            "timePointId": "t12",
+            "locationId": "l13",
+            "bgImage": null,
+            "color": "#7a6bb5",
+            "eventLine": {
+              "x": 320,
+              "y": 830,
+              "width": 250,
+              "height": 160
+            },
+            "participants": [
+              {
+                "id": "pt44",
+                "personId": "p1",
+                "note": "病重托孤，嘱诸葛亮辅佐刘禅",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt45",
+                "personId": "p4",
+                "note": "涕泣受命，誓竭股肱之力",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e16",
+            "name": "六出祁山",
+            "description": "诸葛亮辅政后先后六出祁山北伐，与司马懿相持；收姜维为徒，屯田练兵。",
+            "timePointId": "t13",
+            "locationId": "l16",
+            "bgImage": null,
+            "color": "#2a8f9e",
+            "eventLine": {
+              "x": 40,
+              "y": 830,
+              "width": 250,
+              "height": 180
+            },
+            "participants": [
+              {
+                "id": "pt46",
+                "personId": "p4",
+                "note": "六出祁山北伐，收姜维，屯田练兵",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt47",
+                "personId": "p11",
+                "note": "统军拒守，坚壁不战",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt48",
+                "personId": "p12",
+                "note": "归降蜀汉，得诸葛亮器重，授以兵法",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e17",
+            "name": "五丈原 · 秋风",
+            "description": "诸葛亮积劳成疾，星落五丈原；遗命退军，姜维秘不发丧。",
+            "timePointId": "t13",
+            "locationId": "l14",
+            "bgImage": null,
+            "color": "#7a6bb5",
+            "eventLine": {
+              "x": 40,
+              "y": 1090,
+              "width": 250,
+              "height": 170
+            },
+            "participants": [
+              {
+                "id": "pt49",
+                "personId": "p4",
+                "note": "积劳成疾，病逝五丈原，遗计退军",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt50",
+                "personId": "p11",
+                "note": "坚守不出，待蜀军粮尽自退",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt51",
+                "personId": "p12",
+                "note": "秘不发丧，依遗计整军而还",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e18",
+            "name": "九伐中原 · 偷渡阴平",
+            "description": "姜维九伐中原难挽危局；邓艾偷渡阴平直取成都，刘禅出降，蜀汉灭亡。",
+            "timePointId": "t14",
+            "locationId": "l10",
+            "bgImage": null,
+            "color": "#9a7a3f",
+            "eventLine": {
+              "x": 320,
+              "y": 1090,
+              "width": 250,
+              "height": 185
+            },
+            "participants": [
+              {
+                "id": "pt52",
+                "personId": "p12",
+                "note": "九伐中原独撑危局；后主降后诈降图复国，事泄殉国",
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "id": "pt53",
+                "personId": "p15",
+                "note": "偷渡阴平，直取成都，迫刘禅出降",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          },
+          {
+            "id": "e19",
+            "name": "三分归晋",
+            "description": "司马炎代魏建晋，太康元年灭吴，三分天下重归一统。",
+            "timePointId": "t14",
+            "locationId": "l15",
+            "bgImage": null,
+            "color": "#7a6bb5",
+            "eventLine": {
+              "x": 600,
+              "y": 1090,
+              "width": 250,
+              "height": 150
+            },
+            "participants": [
+              {
+                "id": "pt54",
+                "personId": "p16",
+                "note": "代魏建晋，灭吴统一天下，三分归晋",
+                "dx": 0,
+                "dy": 0
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "ln1",
+            "from": "e1",
+            "to": "e2"
+          },
+          {
+            "id": "ln2",
+            "from": "e2",
+            "to": "e3"
+          },
+          {
+            "id": "ln3",
+            "from": "e3",
+            "to": "e4"
+          },
+          {
+            "id": "ln4",
+            "from": "e4",
+            "to": "e5"
+          },
+          {
+            "id": "ln5",
+            "from": "e5",
+            "to": "e6"
+          },
+          {
+            "id": "ln6",
+            "from": "e6",
+            "to": "e7"
+          },
+          {
+            "id": "ln7",
+            "from": "e7",
+            "to": "e8"
+          },
+          {
+            "id": "ln8",
+            "from": "e8",
+            "to": "e9"
+          },
+          {
+            "id": "ln9",
+            "from": "e9",
+            "to": "e10"
+          },
+          {
+            "id": "ln10",
+            "from": "e10",
+            "to": "e11"
+          },
+          {
+            "id": "ln11",
+            "from": "e11",
+            "to": "e12"
+          },
+          {
+            "id": "ln12",
+            "from": "e12",
+            "to": "e13"
+          },
+          {
+            "id": "ln13",
+            "from": "e13",
+            "to": "e14"
+          },
+          {
+            "id": "ln14",
+            "from": "e14",
+            "to": "e15"
+          },
+          {
+            "id": "ln15",
+            "from": "e15",
+            "to": "e16"
+          },
+          {
+            "id": "ln16",
+            "from": "e16",
+            "to": "e17"
+          },
+          {
+            "id": "ln17",
+            "from": "e17",
+            "to": "e18"
+          },
+          {
+            "id": "ln18",
+            "from": "e18",
+            "to": "e19"
+          },
+          {
+            "id": "ln19",
+            "from": "e3",
+            "to": "e5"
+          }
+        ],
+        "blocks": []
+      }
+    }
+  ]
+}
