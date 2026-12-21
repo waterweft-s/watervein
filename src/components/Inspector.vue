@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNovelStore } from '../store'
+import { isMobile } from '../lib/viewport'
 import InspectorPerson from './InspectorPerson.vue'
 import InspectorBlock from './InspectorBlock.vue'
 import InspectorEvent from './InspectorEvent.vue'
@@ -12,6 +13,14 @@ import InspectorLink from './InspectorLink.vue'
 const store = useNovelStore()
 const sel = computed(() => store.selection)
 const content = computed(() => store.content)
+
+/** 桌面端看 inspectorCollapsed；移动端由底部抽屉状态 mobileInspectorOpen 控制 */
+const showBody = computed(() => (isMobile.value ? store.mobileInspectorOpen : !store.inspectorCollapsed))
+
+function closeInspector(): void {
+  if (isMobile.value) store.mobileInspectorOpen = false
+  else store.inspectorCollapsed = true
+}
 
 const panelComp = computed(() => {
   const kind = sel.value?.kind
@@ -56,9 +65,12 @@ const viewTip = computed(() => {
 </script>
 
 <template>
-  <aside class="inspector" :class="{ collapsed: store.inspectorCollapsed }">
+  <aside
+    class="inspector"
+    :class="{ collapsed: !showBody, 'mobile-open': isMobile && store.mobileInspectorOpen }"
+  >
     <button
-      v-if="store.inspectorCollapsed"
+      v-if="!showBody && !isMobile"
       type="button"
       class="inspector-open-btn"
       title="展开属性面板"
@@ -67,10 +79,10 @@ const viewTip = computed(() => {
       ‹ 属性
     </button>
 
-    <template v-else>
+    <template v-if="showBody">
       <div class="inspector-head">
         <span class="inspector-title">属性</span>
-        <button type="button" class="icon-btn" title="收起属性面板" @click="store.inspectorCollapsed = true">
+        <button type="button" class="icon-btn" title="收起属性面板" @click="closeInspector">
           ›
         </button>
       </div>

@@ -177,6 +177,23 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
           <button type="button" class="novel-menu-action danger" @click="onDeleteNovel">删除当前小说</button>
         </div>
       </div>
+
+      <button
+        type="button"
+        class="tool-btn mobile-only mobile-toggle"
+        :class="{ active: store.mobileSidebarOpen }"
+        @click="store.mobileSidebarOpen = !store.mobileSidebarOpen"
+      >
+        元素
+      </button>
+      <button
+        v-if="store.selection"
+        type="button"
+        class="tool-btn mobile-only mobile-toggle"
+        @click="store.mobileInspectorOpen = true"
+      >
+        属性
+      </button>
     </div>
 
     <nav class="view-tabs" aria-label="视图切换">

@@ -85,7 +85,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <aside class="sidebar" :style="{ width: `${store.sidebarWidth}px` }" :class="{ resizing }">
+  <aside
+    class="sidebar"
+    :style="{ width: `${store.sidebarWidth}px` }"
+    :class="{ resizing, 'mobile-open': store.mobileSidebarOpen }"
+  >
     <div class="sidebar-tabs">
       <button
         v-for="tab in tabs"

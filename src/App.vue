@@ -77,6 +77,49 @@ function onKeydown(e: KeyboardEvent): void {
   }
 }
 
+/* ---------------- 移动端：长按代替右键 ---------------- */
+
+let lpTimer: ReturnType<typeof setTimeout> | null = null
+let lpStart: { x: number; y: number } | null = null
+
+function clearLongPress(): void {
+  if (lpTimer) {
+    clearTimeout(lpTimer)
+    lpTimer = null
+  }
+  lpStart = null
+}
+
+function onDocPointerDown(e: PointerEvent): void {
+  if (e.pointerType !== 'touch' || !e.isPrimary) return
+  const target = e.target as HTMLElement | null
+  if (target && target.closest('button, input, textarea, select, a, .context-menu, .modal-card')) return
+  clearLongPress()
+  const x = e.clientX
+  const y = e.clientY
+  lpStart = { x, y }
+  lpTimer = setTimeout(() => {
+    lpTimer = null
+    lpStart = null
+    const el = document.elementFromPoint(x, y)
+    if (!el) return
+    const evt = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      view: window,
+      clientX: x,
+      clientY: y,
+      button: 2,
+    })
+    el.dispatchEvent(evt)
+  }, 520)
+}
+
+function onDocPointerMove(e: PointerEvent): void {
+  if (!lpStart) return
+  if (Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > 10) clearLongPress()
+}
+
 function flush(): void {
   store.persistNow()
 }
@@ -84,10 +127,19 @@ function flush(): void {
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', flush)
+  window.addEventListener('pointerdown', onDocPointerDown)
+  window.addEventListener('pointermove', onDocPointerMove)
+  window.addEventListener('pointerup', clearLongPress)
+  window.addEventListener('pointercancel', clearLongPress)
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', flush)
+  window.removeEventListener('pointerdown', onDocPointerDown)
+  window.removeEventListener('pointermove', onDocPointerMove)
+  window.removeEventListener('pointerup', clearLongPress)
+  window.removeEventListener('pointercancel', clearLongPress)
+  clearLongPress()
 })
 </script>
 
@@ -96,6 +148,11 @@ onUnmounted(() => {
     <TopBar />
     <div class="app-body">
       <Sidebar />
+      <div
+        v-if="store.mobileSidebarOpen"
+        class="mobile-backdrop"
+        @pointerdown="store.mobileSidebarOpen = false"
+      ></div>
       <main class="app-main">
         <KeepAlive>
           <component :is="viewComp" :key="keepKey" />

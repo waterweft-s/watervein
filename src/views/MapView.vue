@@ -5,6 +5,7 @@ import type { EventItem, LocationItem } from '../types'
 import { clamp } from '../lib/utils'
 import { processMapFile } from '../lib/image'
 import { promptLocation } from '../lib/dialogs'
+import { isMobile } from '../lib/viewport'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
 
 const store = useNovelStore()
@@ -112,6 +113,42 @@ function resetView(): void {
   zoom.value = 1
   panX.value = 48
   panY.value = 36
+  if (isMobile.value) fitView()
+}
+
+/** 把全部地点指针收进当前视口：移动端初次进入 / 重置时自动适配 */
+function fitView(): void {
+  const root = rootEl.value
+  const locs = locations.value
+  if (!root || !locs.length) return
+  const vw = root.clientWidth
+  const vh = root.clientHeight
+  if (!vw || !vh) return
+  const pinW = 110
+  const padX = 56
+  const padY = 30
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  for (const l of locs) {
+    minX = Math.min(minX, l.map.x)
+    maxX = Math.max(maxX, l.map.x + pinW)
+    minY = Math.min(minY, l.map.y - 44)
+    maxY = Math.max(maxY, l.map.y + 30)
+  }
+  const bw = Math.max(1, maxX - minX)
+  const bh = Math.max(1, maxY - minY)
+  const availW = Math.max(80, vw - padX * 2)
+  const availH = Math.max(80, vh - 64 - 48 - padY * 2)
+  const z = clamp(Math.min(availW / bw, availH / bh), 0.3, 1)
+  zoom.value = z
+  panX.value = padX + (availW - bw * z) / 2 - minX * z
+  panY.value = 64 + padY + (availH - bh * z) / 2 - minY * z
+}
+
+function onResize(): void {
+  if (isMobile.value) fitView()
 }
 
 /* ---------------- 右键菜单 ---------------- */
@@ -333,12 +370,18 @@ onMounted(() => {
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
   window.addEventListener('pointercancel', onPointerUp)
+  window.addEventListener('resize', onResize)
+  if (isMobile.value) {
+    // 等布局完成后再量取视口尺寸
+    requestAnimationFrame(() => fitView())
+  }
 })
 
 onUnmounted(() => {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
+  window.removeEventListener('resize', onResize)
   if (locDrag?.txn) store.commitTxn()
   locDrag = null
   panState = null

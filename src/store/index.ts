@@ -29,6 +29,7 @@ import {
 } from '../lib/geometry'
 import { PERSON_BLOCK_H, PERSON_BLOCK_W, PLACE_GAP, findFreeSpot } from '../lib/placement'
 import { createNovel, normalizeNovel } from './normalize'
+import { isMobile } from '../lib/viewport'
 
 const STORAGE_KEY = 'watervein:v1'
 const VALID_VIEWS: ViewMode[] = ['timeline', 'event', 'map', 'character']
@@ -58,6 +59,10 @@ export const useNovelStore = defineStore('novel', {
     sidebarWidth: 268,
     inspectorCollapsed: false,
     focusNameNonce: 0,
+    /** 移动端：左侧元素库抽屉是否展开 */
+    mobileSidebarOpen: false,
+    /** 移动端：底部属性面板是否展开 */
+    mobileInspectorOpen: false,
     /** 从人物线双击事件跳转到事件线时，请求事件线把该事件居中显示 */
     focusEvent: null as { id: string; nonce: number } | null,
     clipboard: null as ClipboardData | null,
@@ -257,6 +262,7 @@ export const useNovelStore = defineStore('novel', {
 
     setView(view: ViewMode): void {
       this.view = view
+      this.mobileSidebarOpen = false
     },
 
     focusEventInEventLine(eventId: string): void {
@@ -281,10 +287,15 @@ export const useNovelStore = defineStore('novel', {
 
     select(selection: Selection): void {
       this.selection = selection
+      if (isMobile.value) {
+        this.mobileInspectorOpen = true
+        this.mobileSidebarOpen = false
+      }
     },
 
     clearSelection(): void {
       this.selection = null
+      if (isMobile.value) this.mobileInspectorOpen = false
     },
 
     /* ---------------- 小说管理 ---------------- */
