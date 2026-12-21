@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useNovelStore } from './store'
+import { markLongPress } from './lib/touch'
 import { modalState } from './lib/modal'
 import TopBar from './components/TopBar.vue'
 import Sidebar from './components/Sidebar.vue'
@@ -116,6 +117,7 @@ function onDocPointerDown(e: PointerEvent): void {
   lpTimer = setTimeout(() => {
     lpTimer = null
     lpStart = null
+    markLongPress()
     const el = document.elementFromPoint(x, y)
     if (!el) return
     const evt = new MouseEvent('contextmenu', {

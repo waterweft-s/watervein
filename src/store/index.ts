@@ -30,6 +30,7 @@ import {
 import { PERSON_BLOCK_H, PERSON_BLOCK_W, PLACE_GAP, findFreeSpot } from '../lib/placement'
 import { createNovel, normalizeNovel } from './normalize'
 import { isMobile } from '../lib/viewport'
+import { isLongPressTouch } from '../lib/touch'
 
 const STORAGE_KEY = 'watervein:v1'
 const VALID_VIEWS: ViewMode[] = ['timeline', 'event', 'map', 'character']
@@ -287,11 +288,12 @@ export const useNovelStore = defineStore('novel', {
 
     /**
      * 选中元素。openInspector=false 用于移动端拖拽中：只高亮选中，不弹出底部属性面板。
+     * 移动端面板只由「轻点」呼出：长按（按住超过阈值 / 已进入长按）即使触发了选中也不弹面板。
      */
     select(selection: Selection, opts: { openInspector?: boolean } = {}): void {
       this.selection = selection
       if (isMobile.value) {
-        this.mobileInspectorOpen = opts.openInspector !== false
+        this.mobileInspectorOpen = opts.openInspector !== false && !isLongPressTouch()
         this.mobileSidebarOpen = false
       }
     },

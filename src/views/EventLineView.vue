@@ -7,6 +7,7 @@ import { EVENT_MIN_W, eventMinHeight } from '../lib/geometry'
 import { PERSON_BLOCK_H, PERSON_BLOCK_W } from '../lib/placement'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
 import { usePinch } from '../lib/pinch'
+import { markLongPress } from '../lib/touch'
 
 const store = useNovelStore()
 const rootEl = ref<HTMLElement | null>(null)
@@ -410,6 +411,7 @@ function onEventDown(e: PointerEvent, ev: EventItem): void {
   press.timer = setTimeout(() => {
     if (eventPress !== press) return
     press.timer = null
+    markLongPress()
     const cur = content.value?.events.find((x) => x.id === press.id)
     if (!cur) return
     press.armed = true
