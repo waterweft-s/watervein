@@ -7,7 +7,7 @@ import { EVENT_MIN_W, eventMinHeight } from '../lib/geometry'
 import { PERSON_BLOCK_H, PERSON_BLOCK_W } from '../lib/placement'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
 import { usePinch } from '../lib/pinch'
-import { markLongPress } from '../lib/touch'
+import { isTouchInput, markLongPress } from '../lib/touch'
 
 const store = useNovelStore()
 const rootEl = ref<HTMLElement | null>(null)
@@ -224,6 +224,11 @@ function onLinkDown(e: PointerEvent, linkId: string): void {
 }
 
 function onLinkContext(e: MouseEvent, linkId: string): void {
+  if (isTouchInput()) {
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
   e.preventDefault()
   e.stopPropagation()
   store.select({ kind: 'link', id: linkId })
@@ -267,6 +272,11 @@ function onCanvasContext(e: MouseEvent): void {
 }
 
 function onElementContext(e: MouseEvent, kind: 'event' | 'location', id: string): void {
+  if (isTouchInput()) {
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
   e.preventDefault()
   e.stopPropagation()
   store.select({ kind, id } as Selection)
@@ -505,6 +515,11 @@ function onBlockDown(e: PointerEvent, block: PersonBlock): void {
 }
 
 function onBlockContext(e: MouseEvent, block: PersonBlock): void {
+  if (isTouchInput()) {
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
   e.preventDefault()
   e.stopPropagation()
   store.select({ kind: 'block', id: block.id })

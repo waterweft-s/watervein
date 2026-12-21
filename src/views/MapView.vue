@@ -7,6 +7,7 @@ import { processMapFile } from '../lib/image'
 import { promptLocation } from '../lib/dialogs'
 import { isMobile } from '../lib/viewport'
 import { usePinch } from '../lib/pinch'
+import { isTouchInput } from '../lib/touch'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
 
 const store = useNovelStore()
@@ -203,6 +204,11 @@ function onCanvasContext(e: MouseEvent): void {
 }
 
 function onLocContext(e: MouseEvent, loc: LocationItem): void {
+  if (isTouchInput()) {
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
   e.preventDefault()
   e.stopPropagation()
   store.select({ kind: 'location', id: loc.id })
@@ -225,6 +231,11 @@ function onLocContext(e: MouseEvent, loc: LocationItem): void {
 }
 
 function onChipContext(e: MouseEvent, ev: EventItem): void {
+  if (isTouchInput()) {
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
   e.preventDefault()
   e.stopPropagation()
   store.select({ kind: 'event', id: ev.id })

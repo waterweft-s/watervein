@@ -12,7 +12,10 @@ export const TAP_MAX_MS = 380
 let downAt = 0
 let longPressFlag = false
 
+let lastPointerType = 'mouse'
+
 function onDown(e: PointerEvent): void {
+  if (e.pointerType) lastPointerType = e.pointerType
   if (e.pointerType !== 'touch') return
   if (!e.isPrimary) return
   downAt = Date.now()
@@ -39,4 +42,13 @@ export function markLongPress(): void {
 export function isLongPressTouch(): boolean {
   if (longPressFlag) return true
   return downAt > 0 && Date.now() - downAt >= TAP_MAX_MS
+}
+
+/**
+ * 最近一次按下是否来自触摸。
+ * 移动端长按元素时浏览器会派发原生 contextmenu，元素上的右键菜单（删除事件等）靠它拦掉；
+ * 移动端删除统一走属性面板里的按钮。
+ */
+export function isTouchInput(): boolean {
+  return lastPointerType === 'touch'
 }

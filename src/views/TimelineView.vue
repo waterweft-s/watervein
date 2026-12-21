@@ -7,6 +7,7 @@ import { markerDragGaps } from '../lib/time'
 import { promptTimePoint } from '../lib/dialogs'
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue'
 import { usePinch } from '../lib/pinch'
+import { isTouchInput } from '../lib/touch'
 
 const store = useNovelStore()
 const rootEl = ref<HTMLElement | null>(null)
@@ -147,6 +148,11 @@ function onCanvasContext(e: MouseEvent): void {
 }
 
 function onMarkerContext(e: MouseEvent, tp: ResolvedTimePoint): void {
+  if (isTouchInput()) {
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
   e.preventDefault()
   e.stopPropagation()
   store.select({ kind: 'timePoint', id: tp.id })
@@ -169,6 +175,11 @@ function onMarkerContext(e: MouseEvent, tp: ResolvedTimePoint): void {
 }
 
 function onEventContext(e: MouseEvent, ev: EventItem): void {
+  if (isTouchInput()) {
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
   e.preventDefault()
   e.stopPropagation()
   store.select({ kind: 'event', id: ev.id })
